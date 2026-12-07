@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="mx-auto" style="max-width: 28rem;">
+  <h1 class="h2 mb-3">Create account</h1>
+  <form data-auth-form="register" data-endpoint="/api/auth/register">
+    <div class="mb-3">
+      <label class="form-label" for="username">Username</label>
+      <input class="form-control form-control-lg" id="username" name="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" autocomplete="username" required>
+      <div class="form-text">3-20 letters, digits, or underscores.</div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="email">Email</label>
+      <input class="form-control form-control-lg" id="email" name="email" type="email" autocomplete="email" required>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="password">Password</label>
+      <input class="form-control form-control-lg" id="password" name="password" type="password" minlength="8" autocomplete="new-password" required>
+      <div class="form-text">At least 8 characters.</div>
+    </div>
+    <div class="alert alert-danger d-none" role="alert" aria-live="polite" data-form-message></div>
+    <button class="btn btn-primary btn-lg w-100" type="submit">Create account</button>
+  </form>
+</div>
+{% endblock %}
