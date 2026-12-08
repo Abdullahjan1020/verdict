@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Problems · Verdict{% endblock %}
+
+{% block content %}
+<section class="problem-list-page" data-problem-list>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">PRACTICE</p>
+      <h1 class="page-title">Problems</h1>
+    </div>
+    <span class="problem-count" data-problem-count>Loading…</span>
+  </div>
+
+  <label class="search-box" for="problem-search">
+    <span aria-hidden="true">⌕</span>
+    <input id="problem-search" type="search" placeholder="Search problems" autocomplete="off" data-search>
+  </label>
+
+  <div class="filter-section">
+    <div class="filter-row" role="group" aria-label="Filter by difficulty">
+      <button class="filter-chip is-selected" type="button" data-difficulty="">All</button>
+      <button class="filter-chip" type="button" data-difficulty="easy">Easy</button>
+      <button class="filter-chip" type="button" data-difficulty="medium">Medium</button>
+      <button class="filter-chip" type="button" data-difficulty="hard">Hard</button>
+    </div>
+    <div class="filter-row tag-filters" role="group" aria-label="Filter by tag">
+      <button class="filter-chip" type="button" data-tag="Arrays">Arrays</button>
+      <button class="filter-chip" type="button" data-tag="Strings">Strings</button>
+      <button class="filter-chip" type="button" data-tag="Stack">Stack</button>
+      <button class="filter-chip" type="button" data-tag="Searching">Searching</button>
+      <button class="filter-chip" type="button" data-tag="Dynamic Programming">Dynamic Programming</button>
+    </div>
+  </div>
+
+  <p class="inline-message d-none" role="status" aria-live="polite" data-list-message></p>
+  <div class="problem-cards" data-problem-cards aria-live="polite"></div>
+  <button class="btn btn-outline-primary touch-target load-more d-none" type="button" data-load-more>Load more</button>
+</section>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/problems.js') }}" defer></script>
+{% endblock %}

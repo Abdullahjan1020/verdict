@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}{{ problem.title }} · Verdict{% endblock %}
+
+{% block content %}
+<article class="problem-detail" data-problem-detail>
+  <header class="detail-heading">
+    <a class="back-link touch-target" href="/problems" aria-label="Back to problems">‹</a>
+    <h1 class="detail-title">{{ problem.title }}</h1>
+    <span class="difficulty-badge difficulty-{{ problem.difficulty }}">{{ problem.difficulty|title }}</span>
+  </header>
+
+  <div class="tab-bar" role="tablist" aria-label="Problem workspace">
+    <button class="workspace-tab is-active" id="tab-problem" type="button" role="tab" aria-selected="true" aria-controls="panel-problem" data-tab="problem">Problem</button>
+    <button class="workspace-tab" id="tab-code" type="button" role="tab" aria-selected="false" aria-controls="panel-code" data-tab="code">Code</button>
+    <button class="workspace-tab" id="tab-results" type="button" role="tab" aria-selected="false" aria-controls="panel-results" data-tab="results">Results</button>
+  </div>
+
+  <section class="tab-panel" id="panel-problem" role="tabpanel" aria-labelledby="tab-problem" data-panel="problem">
+    <div class="tag-list">
+      {% for tag in problem.tags %}
+      <span class="tag-chip">{{ tag }}</span>
+      {% endfor %}
+      <span class="tag-chip">{{ problem.time_limit_sec }} sec</span>
+    </div>
+    <p class="problem-statement">{{ problem.statement }}</p>
+    <div class="format-section">
+      <h2 class="section-title">Input format</h2>
+      <p>{{ problem.input_format }}</p>
+    </div>
+    <div class="format-section">
+      <h2 class="section-title">Output format</h2>
+      <p>{{ problem.output_format }}</p>
+    </div>
+
+    {% for testcase in problem.testcases %}
+    <section class="sample-card">
+      <h2 class="sample-title">Example{% if loop.length > 1 %} {{ loop.index }}{% endif %}</h2>
+      <div class="sample-block">
+        <span>Input</span>
+        <pre>{{ testcase.input }}</pre>
+        <span>Output</span>
+        <pre>{{ testcase.expected_output }}</pre>
+      </div>
+    </section>
+    {% endfor %}
+
+    <div class="format-section">
+      <h2 class="section-title">Constraints</h2>
+      <p>{{ problem.constraints }}</p>
+    </div>
+  </section>
+
+  <section class="tab-panel code-panel d-none" id="panel-code" role="tabpanel" aria-labelledby="tab-code" data-panel="code" hidden>
+    <div class="editor-toolbar">
+      <span class="language-label">Python</span>
+      <span class="editor-time-limit">Time limit {{ problem.time_limit_sec }} sec</span>
+    </div>
+    <textarea class="code-editor" aria-label="Python code editor" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" data-code-editor></textarea>
+    <div class="symbol-bar" role="group" aria-label="Insert code symbol">
+      {% for symbol in ["Tab", "(", ")", "{", "}", "[", "]", ":", ";", "#", "<", ">"] %}
+      <button class="symbol-button" type="button" data-symbol="{{ symbol }}"{% if symbol == "Tab" %} aria-label="Insert indentation"{% else %} aria-label="Insert {{ symbol }}"{% endif %}>{{ symbol }}</button>
+      {% endfor %}
+    </div>
+    <div class="editor-actions">
+      <button class="btn btn-outline-primary touch-target" type="button" disabled title="Coming soon">Run <span class="button-note">Coming soon</span></button>
+      <button class="btn btn-primary touch-target" type="button" disabled title="Coming soon">Submit <span class="button-note">Coming soon</span></button>
+    </div>
+  </section>
+
+  <section class="tab-panel d-none" id="panel-results" role="tabpanel" aria-labelledby="tab-results" data-panel="results" hidden>
+    <div class="empty-state">
+      <span class="empty-state-mark" aria-hidden="true">⌁</span>
+      <h2 class="section-title">No results yet</h2>
+      <p>Run or submit your code to see results here. This will be available soon.</p>
+    </div>
+  </section>
+</article>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/problems.js') }}" defer></script>
+{% endblock %}

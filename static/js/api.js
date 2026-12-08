@@ -32,6 +32,11 @@
       body: body,
       headers: headers,
       credentials: "same-origin",
+    }).then(function (response) {
+      if (response.status === 401 && window.location.pathname !== "/login") {
+        window.location.assign("/login");
+      }
+      return response;
     });
   };
 
@@ -67,7 +72,15 @@
       }
 
       if (form.dataset.authForm === "login") {
-        window.location.assign("/");
+        const nextPath = new URLSearchParams(window.location.search).get("next");
+        const safeNextPath =
+          nextPath &&
+          nextPath.startsWith("/") &&
+          !nextPath.startsWith("//") &&
+          !nextPath.startsWith("/\\")
+            ? nextPath
+            : "/problems";
+        window.location.assign(safeNextPath);
         return;
       }
 
