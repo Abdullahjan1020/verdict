@@ -4,6 +4,7 @@ from flask import Flask
 from flask_jwt_extended import JWTManager
 from routes.auth import auth
 from routes.pages import pages
+from routes.problems import problems
 
 jwt = JWTManager()
 
@@ -24,6 +25,7 @@ def create_app():
     jwt.init_app(app)
     init_db(app)
     app.register_blueprint(auth)
+    app.register_blueprint(problems)
     app.register_blueprint(pages)
     return app
 
