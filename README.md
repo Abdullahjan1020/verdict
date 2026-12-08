@@ -48,3 +48,24 @@ python scripts/seed_problems.py
 ```
 
 After signing in, browse the problem list at `http://127.0.0.1:5000/problems`.
+
+## Day 2 problem browsing
+
+The problem list supports difficulty (`easy`, `medium`, or `hard`), tag, and
+case-insensitive title search filters, plus page-based pagination. Problem detail
+pages show the statement and sample cases; hidden test cases are not included in
+the problem detail API response.
+
+Both problem pages require login. If a browser visits one while logged out, it is
+redirected to the login page and returned to the requested path after a successful
+login. Problem API endpoints remain protected and return JSON 401 responses when
+the request is unauthenticated.
+
+Seed data is upserted by problem slug. Rerunning the seed command updates each
+problem and replaces its test cases.
+
+Run the test suite from the project directory:
+
+```powershell
+python -m pytest -q
+```
