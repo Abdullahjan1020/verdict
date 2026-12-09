@@ -3,7 +3,7 @@
 {% block title %}{{ problem.title }} · Verdict{% endblock %}
 
 {% block content %}
-<article class="problem-detail" data-problem-detail>
+<article class="problem-detail" data-problem-detail data-problem-slug="{{ problem.slug }}">
   <header class="detail-heading">
     <a class="back-link touch-target" href="/problems" aria-label="Back to problems">‹</a>
     <h1 class="detail-title">{{ problem.title }}</h1>
@@ -63,16 +63,18 @@
       {% endfor %}
     </div>
     <div class="editor-actions">
-      <button class="btn btn-outline-primary touch-target" type="button" disabled title="Coming soon">Run <span class="button-note">Coming soon</span></button>
-      <button class="btn btn-primary touch-target" type="button" disabled title="Coming soon">Submit <span class="button-note">Coming soon</span></button>
+      <button class="btn btn-outline-primary touch-target" type="button" data-run-button>Run</button>
+      <button class="btn btn-primary touch-target" type="button" data-submit-button>Submit</button>
     </div>
   </section>
 
   <section class="tab-panel d-none" id="panel-results" role="tabpanel" aria-labelledby="tab-results" data-panel="results" hidden>
-    <div class="empty-state">
-      <span class="empty-state-mark" aria-hidden="true">⌁</span>
-      <h2 class="section-title">No results yet</h2>
-      <p>Run or submit your code to see results here. This will be available soon.</p>
+    <div class="judge-results" data-results-content aria-live="polite" aria-atomic="true">
+      <div class="empty-state">
+        <span class="empty-state-mark" aria-hidden="true">⌁</span>
+        <h2 class="section-title">No results yet</h2>
+        <p>Run or submit your code to see results here.</p>
+      </div>
     </div>
   </section>
 </article>
@@ -80,4 +82,5 @@
 
 {% block page_scripts %}
 <script src="{{ url_for('static', filename='js/problems.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/judge-ui.js') }}" defer></script>
 {% endblock %}

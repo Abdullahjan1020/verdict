@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from bson import ObjectId
 from flask import Flask
 from flask_jwt_extended import JWTManager, create_access_token
 
@@ -100,6 +101,37 @@ def client(monkeypatch):
     test_client.auth_headers = {"Authorization": "Bearer " + token}
     test_client.database = database
     return test_client
+
+
+def add_submission(client, mode="submit", status="pending", user_id="user-1"):
+    submission_id = ObjectId()
+    submission = {
+        "_id": submission_id,
+        "user_id": user_id,
+        "problem_id": "problem-1",
+        "problem_slug": "array-search",
+        "code": "private-user-code",
+        "mode": mode,
+        "status": status,
+        "verdict": None,
+        "passed": None,
+        "total": None,
+        "created_at": datetime.now(timezone.utc),
+        "started_at": datetime.now(timezone.utc),
+    }
+    if status == "done":
+        submission.update(
+            {
+                "verdict": "Accepted",
+                "passed": 2,
+                "total": 2,
+                "time_ms": 12,
+                "failed_index": None,
+                "finished_at": datetime.now(timezone.utc),
+            }
+        )
+    client.database["submissions"].documents.append(submission)
+    return submission_id
 
 
 @pytest.mark.parametrize(
@@ -231,3 +263,116 @@ def test_level_lock_returns_403(client, monkeypatch):
     )
 
     assert response.status_code == 403
+
+
+@pytest.mark.parametrize("status", ["pending", "done"])
+def test_owner_can_read_own_submission(client, status):
+    submission_id = add_submission(client, status=status)
+
+    response = client.get(
+        "/api/submissions/" + str(submission_id),
+        headers=client.auth_headers,
+    )
+
+    assert response.status_code == 200
+    result = response.get_json()
+    assert result["id"] == str(submission_id)
+    assert result["status"] == status
+    assert result["mode"] == "submit"
+    if status == "pending":
+        assert result["verdict"] is None
+        assert result["passed"] is None
+        assert result["total"] is None
+        assert result["time_ms"] is None
+    else:
+        assert result["verdict"] == "Accepted"
+        assert result["passed"] == 2
+        assert result["total"] == 2
+        assert result["time_ms"] == 12
+
+
+def test_other_users_submission_returns_404(client):
+    submission_id = add_submission(client, user_id="another-user")
+
+    response = client.get(
+        "/api/submissions/" + str(submission_id),
+        headers=client.auth_headers,
+    )
+
+    assert response.status_code == 404
+    assert response.get_json()["error"] == "Submission not found."
+
+
+def test_invalid_submission_id_returns_404(client):
+    response = client.get(
+        "/api/submissions/not-an-object-id",
+        headers=client.auth_headers,
+    )
+
+    assert response.status_code == 404
+
+
+def test_missing_submission_returns_404(client):
+    response = client.get(
+        "/api/submissions/" + str(ObjectId()),
+        headers=client.auth_headers,
+    )
+
+    assert response.status_code == 404
+    assert response.get_json()["error"] == "Submission not found."
+
+
+def test_polling_requires_login(client):
+    submission_id = add_submission(client)
+
+    response = client.get("/api/submissions/" + str(submission_id))
+
+    assert response.status_code == 401
+
+
+def test_submit_poll_response_omits_failed_index(client):
+    submission_id = add_submission(client, mode="submit", status="done")
+
+    response = client.get(
+        "/api/submissions/" + str(submission_id),
+        headers=client.auth_headers,
+    )
+
+    assert response.status_code == 200
+    assert "failed_index" not in response.get_json()
+    assert set(response.get_json()) == {
+        "id", "status", "mode", "verdict", "passed", "total", "time_ms"
+    }
+
+
+def test_run_poll_response_includes_failed_index(client):
+    submission_id = add_submission(client, mode="run", status="done")
+
+    response = client.get(
+        "/api/submissions/" + str(submission_id),
+        headers=client.auth_headers,
+    )
+
+    assert response.status_code == 200
+    assert response.get_json()["failed_index"] is None
+    assert set(response.get_json()) == {
+        "id", "status", "mode", "verdict", "passed", "total", "time_ms",
+        "failed_index",
+    }
+
+
+def test_poll_response_never_contains_code_or_internal_fields(client):
+    submission_id = add_submission(client, status="done")
+
+    response = client.get(
+        "/api/submissions/" + str(submission_id),
+        headers=client.auth_headers,
+    )
+    result = response.get_json()
+
+    assert response.status_code == 200
+    assert "code" not in result
+    assert "private-user-code" not in response.get_data(as_text=True)
+    assert "user_id" not in result
+    assert "started_at" not in result
+    assert "finished_at" not in result
