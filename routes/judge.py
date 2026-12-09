@@ -1,14 +1,17 @@
 from datetime import datetime, timezone
 from math import ceil
 
+from bson import ObjectId
+from bson.errors import InvalidId
 from db import get_db
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from services.judge_runner import LANGUAGES
 
 
-judge = Blueprint("judge", __name__, url_prefix="/api/problems")
+judge = Blueprint("judge", __name__, url_prefix="/api")
 COOLDOWN_SEC = 5
+SUBMISSION_NOT_FOUND = "Submission not found."
 
 
 def can_access_problem(user, problem):
@@ -48,7 +51,7 @@ def create_submission(user, problem, mode, code, language):
         "created_at": now,
     }
     inserted = submissions.insert_one(submission)
-    # The Slice 3 worker will execute pending submissions; this route only stores them.
+    # The background worker executes queued submissions after this response.
     return jsonify(
         submission_id=str(inserted.inserted_id),
         status="pending",
@@ -85,13 +88,45 @@ def _create_submission_response(slug, mode):
     return create_submission(user, problem, mode, code, language)
 
 
-@judge.post("/<slug>/run")
+@judge.post("/problems/<slug>/run")
 @jwt_required()
 def run_problem(slug):
     return _create_submission_response(slug, "run")
 
 
-@judge.post("/<slug>/submit")
+@judge.post("/problems/<slug>/submit")
 @jwt_required()
 def submit_problem(slug):
     return _create_submission_response(slug, "submit")
+
+
+@judge.get("/submissions/<submission_id>")
+@jwt_required()
+def submission_status(submission_id):
+    try:
+        object_id = ObjectId(submission_id)
+    except InvalidId:
+        return jsonify(error=SUBMISSION_NOT_FOUND), 404
+
+    database = get_db()
+    username = get_jwt_identity()
+    user = database["users"].find_one({"username": username})
+    if user is None:
+        return jsonify(error=SUBMISSION_NOT_FOUND), 404
+
+    submission = database["submissions"].find_one({"_id": object_id})
+    if submission is None or submission.get("user_id") != user["_id"]:
+        return jsonify(error=SUBMISSION_NOT_FOUND), 404
+
+    result = {
+        "id": str(submission["_id"]),
+        "status": submission.get("status"),
+        "mode": submission.get("mode"),
+        "verdict": submission.get("verdict"),
+        "passed": submission.get("passed"),
+        "total": submission.get("total"),
+        "time_ms": submission.get("time_ms"),
+    }
+    if submission.get("mode") == "run":
+        result["failed_index"] = submission.get("failed_index")
+    return jsonify(result)
