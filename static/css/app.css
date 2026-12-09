@@ -207,6 +207,22 @@ textarea {
   color: inherit;
 }
 
+.problem-card.is-locked {
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+
+.problem-card-lock {
+  display: inline-flex;
+  min-width: 48px;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
 .problem-card-copy {
   display: grid;
   min-width: 0;

@@ -5,7 +5,9 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from db import get_db
 from flask import Blueprint, jsonify, request
-from flask_jwt_extended import get_jwt_identity, jwt_required
+from flask_jwt_extended import jwt_required
+from routes.helpers import get_user_or_401, locked_problem_response
+from services.gamification import can_access_difficulty
 from services.judge_runner import LANGUAGES
 
 
@@ -15,8 +17,7 @@ SUBMISSION_NOT_FOUND = "Submission not found."
 
 
 def can_access_problem(user, problem):
-    # Day 4: return False when problem level > user level (instructor/admin bypass) -> route returns 403
-    return True
+    return can_access_difficulty(user, problem["difficulty"])
 
 
 def create_submission(user, problem, mode, code, language):
@@ -59,18 +60,6 @@ def create_submission(user, problem, mode, code, language):
 
 
 def _create_submission_response(slug, mode):
-    database = get_db()
-    problem = database["problems"].find_one({"slug": slug})
-    if problem is None:
-        return jsonify(error="Problem not found."), 404
-
-    username = get_jwt_identity()
-    user = database["users"].find_one({"username": username})
-    if user is None:
-        return jsonify(error="Account not found."), 401
-    if not can_access_problem(user, problem):
-        return jsonify(error="You cannot access this problem."), 403
-
     body = request.get_json(silent=True) if request.is_json else None
     if not isinstance(body, dict):
         return jsonify(error="A JSON object is required."), 400
@@ -84,6 +73,17 @@ def _create_submission_response(slug, mode):
     language = body.get("language", "python")
     if not isinstance(language, str) or language not in LANGUAGES:
         return jsonify(error="Unsupported language."), 400
+
+    database = get_db()
+    problem = database["problems"].find_one({"slug": slug})
+    if problem is None:
+        return jsonify(error="Problem not found."), 404
+
+    user, error = get_user_or_401(database)
+    if error is not None:
+        return error
+    if not can_access_problem(user, problem):
+        return locked_problem_response(problem)
 
     return create_submission(user, problem, mode, code, language)
 
@@ -109,8 +109,7 @@ def submission_status(submission_id):
         return jsonify(error=SUBMISSION_NOT_FOUND), 404
 
     database = get_db()
-    username = get_jwt_identity()
-    user = database["users"].find_one({"username": username})
+    user, error = get_user_or_401(database)
     if user is None:
         return jsonify(error=SUBMISSION_NOT_FOUND), 404
 

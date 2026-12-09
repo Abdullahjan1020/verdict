@@ -24,9 +24,13 @@
     }
 
     function makeProblemCard(problem) {
-      const link = document.createElement("a");
-      link.className = "problem-card";
-      link.href = "/problems/" + encodeURIComponent(problem.slug);
+      const card = document.createElement(problem.locked ? "div" : "a");
+      card.className = problem.locked ? "problem-card is-locked" : "problem-card";
+      if (problem.locked) {
+        card.setAttribute("aria-disabled", "true");
+      } else {
+        card.href = "/problems/" + encodeURIComponent(problem.slug);
+      }
 
       const copy = document.createElement("span");
       copy.className = "problem-card-copy";
@@ -41,8 +45,14 @@
       const badge = document.createElement("span");
       badge.className = "difficulty-badge difficulty-" + problem.difficulty;
       badge.textContent = problem.difficulty.charAt(0).toUpperCase() + problem.difficulty.slice(1);
-      link.append(copy, badge);
-      return link;
+      card.append(copy, badge);
+      if (problem.locked) {
+        const lock = document.createElement("span");
+        lock.className = "problem-card-lock";
+        lock.textContent = "🔒 Locked";
+        card.appendChild(lock);
+      }
+      return card;
     }
 
     async function loadProblems(reset) {

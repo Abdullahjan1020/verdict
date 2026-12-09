@@ -3,6 +3,16 @@
 {% block title %}{{ problem.title }} · Verdict{% endblock %}
 
 {% block content %}
+{% if locked %}
+<main class="problem-detail">
+  <header class="detail-heading">
+    <a class="back-link touch-target" href="/problems" aria-label="Back to problems">‹</a>
+    <h1 class="detail-title">{{ problem.title }}</h1>
+    <span class="difficulty-badge difficulty-{{ problem.difficulty }}">{{ problem.difficulty|title }}</span>
+  </header>
+  <p class="locked-page-message" role="status">Locked: reach Level {{ required_level }}.</p>
+</main>
+{% else %}
 <article class="problem-detail" data-problem-detail data-problem-slug="{{ problem.slug }}">
   <header class="detail-heading">
     <a class="back-link touch-target" href="/problems" aria-label="Back to problems">‹</a>
@@ -78,6 +88,7 @@
     </div>
   </section>
 </article>
+{% endif %}
 {% endblock %}
 
 {% block page_scripts %}

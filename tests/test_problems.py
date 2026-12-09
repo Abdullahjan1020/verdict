@@ -1,9 +1,10 @@
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from flask import Flask
 from flask_jwt_extended import JWTManager, create_access_token
+from pymongo.errors import DuplicateKeyError
 
 from routes.pages import pages
 from routes.problems import problems
@@ -75,12 +76,25 @@ class FakeCollection:
     def count_documents(self, query):
         return sum(1 for document in self.documents if self._matches(document, query))
 
+    def update_one(self, query, update, upsert):
+        for document in self.documents:
+            if all(document.get(field) == value for field, value in query.items()):
+                return
+        if upsert:
+            document = dict(query)
+            document.update(update["$setOnInsert"])
+            self.documents.append(document)
+
 
 class FakeDatabase:
     def __init__(self, problems, testcases):
         self.collections = {
             "problems": FakeCollection(problems),
             "testcases": FakeCollection(testcases),
+            "users": FakeCollection(
+                [{"_id": "user-1", "username": "student", "role": "student", "level": 1}]
+            ),
+            "progress": FakeCollection([]),
         }
 
     def __getitem__(self, name):
@@ -153,6 +167,7 @@ def client(monkeypatch):
             "_id": "problem-2",
             "slug": "search-array",
             "title": "Search Array",
+            "difficulty": "medium",
             "created_at": "not returned",
         }
     )
@@ -172,6 +187,7 @@ def client(monkeypatch):
     ]
     database = FakeDatabase([problem, second_problem], testcases)
     monkeypatch.setattr("routes.problems.get_db", lambda: database)
+    monkeypatch.setattr("routes.pages.get_db", lambda: database)
 
     app = Flask(__name__, template_folder="../templates", static_folder="../static")
     app.config.update(
@@ -185,6 +201,7 @@ def client(monkeypatch):
         token = create_access_token(identity="student")
     test_client = app.test_client()
     test_client.auth_headers = {"Authorization": "Bearer " + token}
+    test_client.database = database
     return test_client
 
 
@@ -221,7 +238,7 @@ def test_logged_out_problem_page_redirects_but_api_returns_json_401(client):
 
 def test_problem_list_filters_and_paginates_without_statements(client):
     response = client.get(
-        "/api/problems?difficulty=easy&tag=Arrays&q=search&limit=1",
+        "/api/problems?tag=Arrays&q=search&limit=1",
         headers=client.auth_headers,
     )
 
@@ -233,10 +250,23 @@ def test_problem_list_filters_and_paginates_without_statements(client):
             "title": "Array Search",
             "difficulty": "easy",
             "tags": ["Arrays"],
+            "locked": False,
         }
     ]
     assert result["has_more"] is True
     assert "statement" not in result["problems"][0]
+
+
+def test_problem_list_marks_locked_items_without_returning_statements(client):
+    response = client.get(
+        "/api/problems?difficulty=medium",
+        headers=client.auth_headers,
+    )
+
+    assert response.status_code == 200
+    problem = response.get_json()["problems"][0]
+    assert problem["locked"] is True
+    assert "statement" not in problem
 
 
 def test_problem_detail_returns_only_sample_testcases(client):
@@ -253,6 +283,64 @@ def test_problem_detail_returns_only_sample_testcases(client):
     ]
     assert "SECRET HIDDEN" not in response.get_data(as_text=True)
     assert "created_at" not in result
+
+
+def test_locked_problem_detail_returns_no_statement_or_samples(client):
+    response = client.get("/api/problems/search-array", headers=client.auth_headers)
+
+    assert response.status_code == 403
+    assert response.get_json() == {"error": "Locked: reach Level 2."}
+    assert "SECRET HIDDEN" not in response.get_data(as_text=True)
+    assert client.database["progress"].documents == []
+
+
+def test_allowed_problem_detail_creates_progress_once(client):
+    url = "/api/problems/array-search"
+    first = client.get(url, headers=client.auth_headers)
+    progress = client.database["progress"].documents[0]
+    started_at = progress["started_at"]
+    second = client.get(url, headers=client.auth_headers)
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert len(client.database["progress"].documents) == 1
+    assert progress == {
+        "user_id": "user-1",
+        "problem_id": "problem-1",
+        "difficulty": "easy",
+        "started_at": started_at,
+        "attempts": 0,
+        "first_solved_at": None,
+        "time_taken_sec": None,
+        "clean": False,
+    }
+    assert started_at.tzinfo == timezone.utc
+
+
+def test_duplicate_key_progress_race_is_ignored(client, monkeypatch):
+    def duplicate_key(*args, **kwargs):
+        raise DuplicateKeyError("already created")
+
+    monkeypatch.setattr(
+        client.database["progress"],
+        "update_one",
+        duplicate_key,
+    )
+    response = client.get("/api/problems/array-search", headers=client.auth_headers)
+
+    assert response.status_code == 200
+
+
+def test_staff_can_open_problem_without_creating_progress(client):
+    client.database["users"].documents[0]["role"] = "instructor"
+
+    response = client.get(
+        "/api/problems/search-array",
+        headers=client.auth_headers,
+    )
+
+    assert response.status_code == 200
+    assert client.database["progress"].documents == []
 
 
 def test_problem_detail_returns_404_for_unknown_slug(client):
@@ -272,6 +360,16 @@ def test_problem_pages_render_list_and_workspace_tabs(client):
     assert 'data-tab="code"' in detail_html
     assert 'data-tab="results"' in detail_html
     assert "autocapitalize=\"off\"" in detail_html
+
+
+def test_locked_problem_page_shows_level_without_problem_content(client):
+    response = client.get("/problems/search-array", headers=client.auth_headers)
+    body = response.get_data(as_text=True)
+
+    assert response.status_code == 403
+    assert "Locked: reach Level 2." in body
+    assert "Find a target." not in body
+    assert "SECRET HIDDEN" not in body
 
 
 def test_seed_definitions_have_six_problems_and_sample_cases():

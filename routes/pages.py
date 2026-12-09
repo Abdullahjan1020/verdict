@@ -5,7 +5,13 @@ from flask_jwt_extended import get_jwt_identity, jwt_required, verify_jwt_in_req
 from flask_jwt_extended.exceptions import JWTExtendedException
 from jwt.exceptions import PyJWTError
 
-from routes.problems import get_problem_detail
+from db import get_db
+from routes.helpers import (
+    get_user_or_401,
+    required_level_for_problem,
+)
+from routes.problems import ensure_progress, get_problem_detail
+from services.gamification import can_access_difficulty
 
 
 pages = Blueprint("pages", __name__)
@@ -59,12 +65,38 @@ def problem_list_page():
 @pages.get("/problems/<slug>")
 @page_login_required
 def problem_detail_page(slug):
-    problem = get_problem_detail(slug)
-    if problem is None:
+    database = get_db()
+    problem_record = database["problems"].find_one({"slug": slug})
+    if problem_record is None:
         return "Problem not found.", 404
+
+    user, error = get_user_or_401(database)
+    if error is not None:
+        return error
+    if not can_access_difficulty(user, problem_record["difficulty"]):
+        locked_problem = {
+            "slug": problem_record["slug"],
+            "title": problem_record["title"],
+            "difficulty": problem_record["difficulty"],
+        }
+        return (
+            render_template(
+                "problem_detail.html",
+                current_user=get_jwt_identity(),
+                active_nav="problems",
+                problem=locked_problem,
+                locked=True,
+                required_level=required_level_for_problem(problem_record),
+            ),
+            403,
+        )
+
+    ensure_progress(database, user, problem_record)
+    problem = get_problem_detail(slug)
     return render_template(
         "problem_detail.html",
         current_user=get_jwt_identity(),
         active_nav="problems",
         problem=problem,
+        locked=False,
     )

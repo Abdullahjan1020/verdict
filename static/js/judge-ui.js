@@ -28,7 +28,7 @@
     } else if (status === 400 && body.error) {
       showMessage(body.error);
     } else if (status === 403) {
-      showMessage("This problem is locked");
+      showMessage(body.error || "This problem is locked");
     } else {
       showMessage("Something went wrong");
     }

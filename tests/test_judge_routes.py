@@ -70,7 +70,13 @@ class FakeDatabase:
         self.collections = {
             "users": FakeCollection([{"_id": "user-1", "username": "student"}]),
             "problems": FakeCollection(
-                [{"_id": "problem-1", "slug": "array-search"}]
+                [
+                    {
+                        "_id": "problem-1",
+                        "slug": "array-search",
+                        "difficulty": "easy",
+                    }
+                ]
             ),
             "testcases": FakeCollection(
                 [{"input": "hidden-input", "expected_output": "hidden-output"}]
@@ -255,6 +261,7 @@ def test_response_does_not_expose_code_or_testcase_data(client):
 
 
 def test_level_lock_returns_403(client, monkeypatch):
+    client.database["problems"].documents[0]["difficulty"] = "medium"
     monkeypatch.setattr("routes.judge.can_access_problem", lambda user, problem: False)
     response = client.post(
         "/api/problems/array-search/run",
@@ -263,6 +270,54 @@ def test_level_lock_returns_403(client, monkeypatch):
     )
 
     assert response.status_code == 403
+    assert response.get_json() == {"error": "Locked: reach Level 2."}
+    assert client.database["submissions"].documents == []
+
+
+def test_locked_submission_validates_before_problem_and_lock_checks(client):
+    client.database["problems"].documents[0]["difficulty"] = "medium"
+    response = client.post(
+        "/api/problems/array-search/submit",
+        json={"code": ""},
+        headers=client.auth_headers,
+    )
+
+    assert response.status_code == 400
+    assert client.database["submissions"].documents == []
+
+
+def test_locked_problem_is_checked_before_submission_cooldown(client):
+    client.database["problems"].documents[0]["difficulty"] = "medium"
+    client.database["submissions"].documents.append(
+        {
+            "user_id": "user-1",
+            "created_at": datetime.now(timezone.utc),
+        }
+    )
+
+    response = client.post(
+        "/api/problems/array-search/run",
+        json={"code": "print('safe')"},
+        headers=client.auth_headers,
+    )
+
+    assert response.status_code == 403
+    assert response.get_json()["error"] == "Locked: reach Level 2."
+    assert len(client.database["submissions"].documents) == 1
+
+
+def test_submission_uses_the_current_database_level(client):
+    client.database["problems"].documents[0]["difficulty"] = "medium"
+    client.database["users"].documents[0]["level"] = 2
+
+    response = client.post(
+        "/api/problems/array-search/submit",
+        json={"code": "print('safe')"},
+        headers=client.auth_headers,
+    )
+
+    assert response.status_code == 202
+    assert client.database["submissions"].documents[0]["user_id"] == "user-1"
 
 
 @pytest.mark.parametrize("status", ["pending", "done"])

@@ -1,8 +1,12 @@
+from datetime import datetime, timezone
 import re
 
 from db import get_db
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
+from pymongo.errors import DuplicateKeyError
+from routes.helpers import get_user_or_401, locked_problem_response
+from services.gamification import can_access_difficulty, normalize_difficulty
 
 
 problems = Blueprint("problems", __name__, url_prefix="/api/problems")
@@ -51,6 +55,31 @@ def get_problem_detail(slug):
     return problem
 
 
+def ensure_progress(database, user, problem):
+    if user.get("role") in ("instructor", "admin"):
+        return
+
+    difficulty = normalize_difficulty(problem["difficulty"])
+    try:
+        database["progress"].update_one(
+            {"user_id": user["_id"], "problem_id": problem["_id"]},
+            {
+                "$setOnInsert": {
+                    "difficulty": difficulty,
+                    "started_at": datetime.now(timezone.utc),
+                    "attempts": 0,
+                    "first_solved_at": None,
+                    "time_taken_sec": None,
+                    "clean": False,
+                }
+            },
+            upsert=True,
+        )
+    except DuplicateKeyError:
+        # A concurrent request inserted this user's progress first.
+        return
+
+
 @problems.get("")
 @jwt_required()
 def list_problems():
@@ -72,7 +101,12 @@ def list_problems():
     if page is None or limit is None:
         return jsonify(error="Page must be positive and limit must be between 1 and 50."), 400
 
-    collection = get_db()["problems"]
+    database = get_db()
+    user, error = get_user_or_401(database)
+    if error is not None:
+        return error
+
+    collection = database["problems"]
     total = collection.count_documents(query)
     cursor = (
         collection.find(query, {"_id": 0, "slug": 1, "title": 1, "difficulty": 1, "tags": 1})
@@ -82,7 +116,9 @@ def list_problems():
     )
     results = []
     for problem in cursor:
-        results.append(_problem_summary(problem))
+        summary = _problem_summary(problem)
+        summary["locked"] = not can_access_difficulty(user, problem["difficulty"])
+        results.append(summary)
     return jsonify(
         problems=results,
         page=page,
@@ -94,7 +130,17 @@ def list_problems():
 @problems.get("/<slug>")
 @jwt_required()
 def problem_detail(slug):
-    problem = get_problem_detail(slug)
-    if problem is None:
+    database = get_db()
+    problem_record = database["problems"].find_one({"slug": slug})
+    if problem_record is None:
         return jsonify(error="Problem not found."), 404
+
+    user, error = get_user_or_401(database)
+    if error is not None:
+        return error
+    if not can_access_difficulty(user, problem_record["difficulty"]):
+        return locked_problem_response(problem_record)
+
+    ensure_progress(database, user, problem_record)
+    problem = get_problem_detail(slug)
     return jsonify(problem=problem)
