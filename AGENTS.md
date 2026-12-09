@@ -85,7 +85,8 @@ Extra `submissions` fields: `language`, `status` (`pending` | `running` | `done`
 - `Run` uses sample tests only. `Submit` uses all tests.
 - NEVER return hidden test inputs or expected outputs to the client.
 - Verdicts: `Accepted`, `Wrong Answer`, `Runtime Error`, `Time Limit Exceeded`,
-  `Compilation Error` (C++ only, if enabled).
+  `Compilation Error` (C++ only, if enabled), `Internal Error` (server-side failure,
+  not counted as an attempt).
 - Submission lifecycle: `pending` -> `running` -> `done`. The worker thread claims jobs
   atomically (`find_one_and_update`). Run gunicorn with 1 worker and a few threads.
 - Add a per-user cooldown between submissions (check the last submission time).

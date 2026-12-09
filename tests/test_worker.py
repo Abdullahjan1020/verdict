@@ -231,6 +231,73 @@ def test_process_stores_judge_result_without_testcase_data(
     assert "hidden expected" not in repr(stored)
 
 
+@pytest.mark.parametrize("mode", ["run", "submit"])
+def test_process_calls_progress_handler_only_for_submit(monkeypatch, mode):
+    db = FakeDatabase()
+    submission = make_submission("submission", datetime.now(timezone.utc), mode=mode)
+    db["submissions"].documents.append(submission)
+    calls = []
+
+    monkeypatch.setattr(
+        judge_runner,
+        "judge_testcases",
+        lambda *args, **kwargs: {
+            "verdict": "Accepted",
+            "passed": 1,
+            "total": 1,
+            "time_ms": 2,
+            "failed_index": None,
+        },
+    )
+
+    def record_result(database, recorded_submission, verdict_data):
+        stored = database["submissions"].documents[0]
+        calls.append(
+            (stored["status"], stored["verdict"], recorded_submission, verdict_data)
+        )
+
+    monkeypatch.setattr(worker, "record_submit_result", record_result)
+
+    worker.process_submission(db, submission)
+
+    if mode == "submit":
+        assert len(calls) == 1
+        assert calls[0][0:2] == ("done", "Accepted")
+        assert calls[0][3]["verdict"] == "Accepted"
+    else:
+        assert calls == []
+
+
+def test_progress_handler_error_does_not_replace_stored_verdict(caplog, monkeypatch):
+    db = FakeDatabase()
+    submission = make_submission("submission", datetime.now(timezone.utc))
+    db["submissions"].documents.append(submission)
+    monkeypatch.setattr(
+        judge_runner,
+        "judge_testcases",
+        lambda *args, **kwargs: {
+            "verdict": "Accepted",
+            "passed": 1,
+            "total": 1,
+            "time_ms": 2,
+            "failed_index": None,
+        },
+    )
+
+    def fail_progress(*args, **kwargs):
+        raise RuntimeError("sensitive connection detail")
+
+    monkeypatch.setattr(worker, "record_submit_result", fail_progress)
+
+    worker.process_submission(db, submission)
+
+    stored = db["submissions"].documents[0]
+    assert stored["status"] == "done"
+    assert stored["verdict"] == "Accepted"
+    assert "Could not record submit progress (RuntimeError)." in caplog.text
+    assert "sensitive connection detail" not in caplog.text
+
+
 def test_judging_exception_marks_internal_error_and_next_cycle_continues(monkeypatch):
     now = datetime.now(timezone.utc)
     first = make_submission("first", now - timedelta(seconds=1))

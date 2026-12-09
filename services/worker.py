@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 from db import get_db
 from pymongo import ReturnDocument
+from services.gamification import record_submit_result
 from services import judge_runner
 
 logger = logging.getLogger(__name__)
@@ -43,7 +44,13 @@ def _log_worker_error(error):
     logger.error("Judge worker error (%s): %s", type(error).__name__, error)
 
 
+def _log_progress_error(error):
+    # Do not log submission data or exception details from progress processing.
+    logger.error("Could not record submit progress (%s).", type(error).__name__)
+
+
 def process_submission(db, submission):
+    result = None
     try:
         problem = db["problems"].find_one({"_id": submission["problem_id"]})
         if problem is None:
@@ -61,6 +68,7 @@ def process_submission(db, submission):
         db["submissions"].update_one({"_id": submission["_id"]}, {"$set": result})
     except Exception as error:
         _log_worker_error(error)
+        result = {"verdict": "Internal Error"}
         db["submissions"].update_one(
             {"_id": submission["_id"]},
             {
@@ -71,6 +79,12 @@ def process_submission(db, submission):
                 }
             },
         )
+
+    if submission["mode"] == "submit":
+        try:
+            record_submit_result(db, submission, result)
+        except Exception as error:
+            _log_progress_error(error)
 
 
 def recover_stale_submissions(db, max_age_sec=60):
