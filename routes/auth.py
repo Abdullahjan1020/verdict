@@ -10,6 +10,7 @@ from flask_jwt_extended import (
     unset_jwt_cookies,
 )
 from pymongo.errors import DuplicateKeyError
+from services.gamification import default_gamification_fields
 from werkzeug.security import check_password_hash, generate_password_hash
 
 auth = Blueprint("auth", __name__, url_prefix="/api")
@@ -42,12 +43,13 @@ def register():
     if not isinstance(password, str) or len(password) < 8:
         return jsonify(error="Password must be at least 8 characters."), 400
 
-    user = {
+    user = default_gamification_fields()
+    user.update({
         "username": username,
         "email": email.strip().lower(),
         "password_hash": generate_password_hash(password),
         "role": "student",
-    }
+    })
     try:
         get_db()["users"].insert_one(user)
     except DuplicateKeyError:
