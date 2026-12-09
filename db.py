@@ -25,6 +25,17 @@ def init_app(app):
     testcases = client[app.config["MONGO_DB_NAME"]]["testcases"]
     # Speeds up fetching test cases for a problem.
     testcases.create_index("problem_id", name="testcases_problem_id")
+    submissions = client[app.config["MONGO_DB_NAME"]]["submissions"]
+    # Supports the per-user cooldown lookup.
+    submissions.create_index(
+        [("user_id", 1), ("created_at", -1)],
+        name="submissions_user_created_at",
+    )
+    # Supports worker claims ordered by creation time.
+    submissions.create_index(
+        [("status", 1), ("created_at", 1)],
+        name="submissions_status_created_at",
+    )
 
 
 def get_db():
