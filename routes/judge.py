@@ -128,4 +128,14 @@ def submission_status(submission_id):
     }
     if submission.get("mode") == "run":
         result["failed_index"] = submission.get("failed_index")
+    elif submission.get("mode") == "submit" and submission.get("status") == "done":
+        rewards = submission.get("rewards")
+        if isinstance(rewards, dict):
+            result["rewards"] = {
+                "points": rewards.get("points"),
+                "clean": rewards.get("clean"),
+                "medal": rewards.get("medal"),
+                "level_unlocked": rewards.get("level_unlocked"),
+                "streak_current": rewards.get("streak_current"),
+            }
     return jsonify(result)

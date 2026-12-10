@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import os
 from pathlib import Path
 import sys
 
@@ -6,6 +7,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from config import Config
 from db import create_mongo_client
+from services.gamification import default_gamification_fields
+from werkzeug.security import generate_password_hash
 
 
 PROBLEMS = [
@@ -151,13 +154,39 @@ def seed_problems(database):
             testcase_collection.insert_one(testcase_document)
 
 
+def seed_demo_account(database, demo_password):
+    if not demo_password:
+        print("Skipping demo account: DEMO_PASSWORD is not set.")
+        return False
+
+    defaults = default_gamification_fields()
+    defaults.pop("level")
+    defaults["username"] = "demo"
+    database["users"].update_one(
+        {"username": "demo"},
+        {
+            "$set": {
+                "role": "student",
+                "level": 3,
+                "password_hash": generate_password_hash(demo_password),
+            },
+            "$setOnInsert": defaults,
+        },
+        upsert=True,
+    )
+    print("Seeded demo account.")
+    return True
+
+
 def main():
     if not Config.MONGO_URI or not Config.MONGO_DB_NAME:
         raise RuntimeError("MONGO_URI and MONGO_DB_NAME must be set before seeding.")
 
     client = create_mongo_client(Config.MONGO_URI)
     try:
-        seed_problems(client[Config.MONGO_DB_NAME])
+        database = client[Config.MONGO_DB_NAME]
+        seed_problems(database)
+        seed_demo_account(database, os.getenv("DEMO_PASSWORD"))
     finally:
         client.close()
     print("Seeded 6 problems and their test cases.")

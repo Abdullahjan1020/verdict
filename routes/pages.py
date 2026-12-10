@@ -62,6 +62,26 @@ def problem_list_page():
     )
 
 
+@pages.get("/profile")
+@page_login_required
+def profile_page():
+    return render_template(
+        "profile.html",
+        current_user=get_jwt_identity(),
+        active_nav="profile",
+    )
+
+
+@pages.get("/leaderboard")
+@page_login_required
+def leaderboard_page():
+    return render_template(
+        "leaderboard.html",
+        current_user=get_jwt_identity(),
+        active_nav="leaderboard",
+    )
+
+
 @pages.get("/problems/<slug>")
 @page_login_required
 def problem_detail_page(slug):

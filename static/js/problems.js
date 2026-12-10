@@ -2,11 +2,60 @@
   const listRoot = document.querySelector("[data-problem-list]");
   if (listRoot) {
     initializeProblemList(listRoot);
+    initializeLevelProgress(listRoot);
   }
 
   const detailRoot = document.querySelector("[data-problem-detail]");
   if (detailRoot) {
     initializeProblemDetail(detailRoot);
+  }
+
+  async function initializeLevelProgress(root) {
+    const card = root.querySelector("[data-level-progress]");
+    if (!card) {
+      return;
+    }
+
+    const levelTitle = card.querySelector("[data-current-level]");
+    const currentTrackLine = card.querySelector("[data-current-track]");
+    const lockedTracks = card.querySelector("[data-locked-tracks]");
+
+    try {
+      const response = await window.apiFetch("/api/me");
+      if (response.status === 401) {
+        return;
+      }
+      if (!response.ok) {
+        throw new Error("Could not load level progress.");
+      }
+
+      const profile = await response.json();
+      levelTitle.textContent = "Level " + String(profile.level);
+      const currentTrack = profile.tracks[profile.level - 1];
+      if (currentTrack) {
+        const difficulty = currentTrack.difficulty;
+        const label = difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
+        currentTrackLine.textContent =
+          label + ": " + String(currentTrack.clean) + "/" +
+          String(currentTrack.gold_clean) + " clean (Gold) or " +
+          String(currentTrack.solved) + "/" +
+          String(currentTrack.bronze_total) + " solved (Bronze)";
+      }
+
+      profile.tracks.forEach(function (track, index) {
+        if (track.unlocked) {
+          return;
+        }
+        const lock = document.createElement("p");
+        lock.className = "level-progress-lock";
+        const label = track.difficulty.charAt(0).toUpperCase() +
+          track.difficulty.slice(1);
+        lock.textContent = "🔒 " + label + ": Reach Level " + String(index + 1);
+        lockedTracks.appendChild(lock);
+      });
+    } catch {
+      levelTitle.textContent = "Level progress unavailable";
+    }
   }
 
   function initializeProblemList(root) {

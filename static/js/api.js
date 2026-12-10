@@ -11,6 +11,9 @@
 
   window.apiFetch = function (url, options) {
     const requestOptions = options || {};
+    const suppressAuthRedirect = requestOptions.suppressAuthRedirect === true;
+    const fetchOptions = { ...requestOptions };
+    delete fetchOptions.suppressAuthRedirect;
     const headers = new Headers(requestOptions.headers || {});
     const method = (requestOptions.method || "GET").toUpperCase();
     let body = requestOptions.body;
@@ -28,12 +31,16 @@
     }
 
     return fetch(url, {
-      ...requestOptions,
+      ...fetchOptions,
       body: body,
       headers: headers,
       credentials: "same-origin",
     }).then(function (response) {
-      if (response.status === 401 && window.location.pathname !== "/login") {
+      if (
+        response.status === 401 &&
+        !suppressAuthRedirect &&
+        window.location.pathname !== "/login"
+      ) {
         window.location.assign("/login");
       }
       return response;

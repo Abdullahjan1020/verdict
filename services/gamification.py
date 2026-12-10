@@ -163,6 +163,40 @@ def get_streak_for_display(user, now=None):
     return int(user.get("streak_current", 0))
 
 
+def build_profile_summary(user):
+    # Keep one safe profile shape for the API and frontend.
+    tracks = []
+    stats_by_difficulty = user.get("stats", {})
+    medals_by_difficulty = user.get("medals", {})
+    level = user.get("level", 1)
+
+    for difficulty in DIFFICULTIES:
+        rules = LEVEL_RULES[difficulty]
+        stats = stats_by_difficulty.get(difficulty, {})
+        tracks.append(
+            {
+                "difficulty": difficulty,
+                "solved": stats.get("solved", 0),
+                "clean": stats.get("clean", 0),
+                "medal": medals_by_difficulty.get(difficulty),
+                "unlocked": level >= rules["required_level"],
+                "gold_clean": rules["gold_clean"],
+                "bronze_total": rules["bronze_total"],
+                "points": rules["points"],
+            }
+        )
+
+    return {
+        "username": user["username"],
+        "score": user.get("score", 0),
+        "level": level,
+        "streak": get_streak_for_display(user),
+        "streak_best": user.get("streak_best", 0),
+        "role": user.get("role", "student"),
+        "tracks": tracks,
+    }
+
+
 def check_level_up_and_medal(db, user_id, difficulty):
     difficulty = normalize_difficulty(difficulty)
     rules = LEVEL_RULES[difficulty]

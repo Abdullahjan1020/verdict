@@ -5,6 +5,7 @@ from flask import Flask
 from flask_jwt_extended import JWTManager, create_access_token
 
 from routes.leaderboard import leaderboard
+from routes.pages import pages
 from services.leaderboard import rank_entries
 
 
@@ -142,13 +143,18 @@ def client(monkeypatch):
     database = FakeDatabase()
     monkeypatch.setattr("routes.leaderboard.get_db", lambda: database)
 
-    app = Flask(__name__)
+    app = Flask(
+        __name__,
+        template_folder="../templates",
+        static_folder="../static",
+    )
     app.config.update(
         JWT_SECRET_KEY="test-secret-for-jwt-signature-32",
         TESTING=True,
     )
     JWTManager(app)
     app.register_blueprint(leaderboard)
+    app.register_blueprint(pages)
     with app.app_context():
         token = create_access_token(identity="alpha")
 
@@ -184,6 +190,16 @@ def test_leaderboard_requires_login(client):
     response = client.get("/api/leaderboard")
 
     assert response.status_code == 401
+
+
+def test_leaderboard_page_requires_login_and_renders(client):
+    logged_out = client.get("/leaderboard")
+    response = client.get("/leaderboard", headers=client.auth_headers)
+
+    assert logged_out.status_code == 302
+    assert logged_out.location == "/login?next=/leaderboard"
+    assert response.status_code == 200
+    assert "data-leaderboard" in response.get_data(as_text=True)
 
 
 def test_default_leaderboard_orders_students_and_uses_competition_ranks(client):

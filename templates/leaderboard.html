@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Leaderboard · Verdict{% endblock %}
+
+{% block content %}
+<section class="leaderboard-page" data-leaderboard>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">COMPETE</p>
+      <h1 class="page-title">Leaderboard</h1>
+    </div>
+  </div>
+
+  <section class="welcome-card leaderboard-rank-card" aria-labelledby="your-rank-heading">
+    <p class="eyebrow">YOUR RANK</p>
+    <h2 class="leaderboard-rank-title" id="your-rank-heading" data-my-rank>Loading…</h2>
+    <p class="text-muted mb-0" data-my-score></p>
+  </section>
+
+  <p class="inline-message d-none" role="status" aria-live="polite" data-leaderboard-message></p>
+  <div class="sample-card leaderboard-table-card">
+    <table class="leaderboard-table">
+      <thead>
+        <tr>
+          <th scope="col" class="leaderboard-rank-column">Rank</th>
+          <th scope="col">Name</th>
+          <th scope="col" class="leaderboard-score-column">Score</th>
+          <th scope="col" class="leaderboard-level-column">Level</th>
+        </tr>
+      </thead>
+      <tbody data-leaderboard-entries></tbody>
+    </table>
+  </div>
+  <button class="btn btn-outline-primary touch-target load-more d-none" type="button" data-leaderboard-more>Load more</button>
+</section>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/leaderboard.js') }}" defer></script>
+{% endblock %}

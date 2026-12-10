@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Profile · Verdict{% endblock %}
+
+{% block content %}
+<section class="profile-page" data-profile>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">YOUR ACCOUNT</p>
+      <h1 class="page-title">Profile</h1>
+    </div>
+  </div>
+
+  <section class="welcome-card profile-summary-card">
+    <h2 class="profile-username" data-profile-username>Loading…</h2>
+    <div class="profile-summary-grid">
+      <p><span>Level</span><strong data-profile-level></strong></p>
+      <p><span>Score</span><strong data-profile-score></strong></p>
+      <p><span>Streak</span><strong data-profile-streak></strong></p>
+      <p><span>Best streak</span><strong data-profile-streak-best></strong></p>
+    </div>
+  </section>
+
+  <p class="inline-message d-none" role="status" aria-live="polite" data-profile-message></p>
+  <section class="profile-tracks" aria-label="Progress by difficulty" data-profile-tracks></section>
+</section>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/profile.js') }}" defer></script>
+{% endblock %}

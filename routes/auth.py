@@ -4,13 +4,13 @@ from db import get_db
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import (
     create_access_token,
-    get_jwt_identity,
     jwt_required,
     set_access_cookies,
     unset_jwt_cookies,
 )
 from pymongo.errors import DuplicateKeyError
-from services.gamification import default_gamification_fields
+from routes.helpers import get_user_or_401
+from services.gamification import build_profile_summary, default_gamification_fields
 from werkzeug.security import check_password_hash, generate_password_hash
 
 auth = Blueprint("auth", __name__, url_prefix="/api")
@@ -103,11 +103,7 @@ def logout():
 @auth.get("/me")
 @jwt_required()
 def me():
-    username = get_jwt_identity()
-    user = get_db()["users"].find_one(
-        {"username": username},
-        {"_id": 0, "username": 1, "email": 1, "role": 1},
-    )
-    if user is None:
-        return jsonify(error="Account not found."), 401
-    return jsonify(user=user)
+    user, error = get_user_or_401(get_db())
+    if error is not None:
+        return error
+    return jsonify(build_profile_summary(user))

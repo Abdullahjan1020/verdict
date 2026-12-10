@@ -42,13 +42,13 @@
       <a class="bottom-nav-link{% if active_nav == 'problems' %} is-active{% endif %}" href="/problems"{% if active_nav == 'problems' %} aria-current="page"{% endif %}>
         <span class="nav-glyph" aria-hidden="true">⌕</span><span>Problems</span>
       </a>
-      <a class="bottom-nav-link is-disabled" href="#" aria-disabled="true" tabindex="-1">
+      <a class="bottom-nav-link{% if active_nav == 'leaderboard' %} is-active{% endif %}" href="/leaderboard"{% if active_nav == 'leaderboard' %} aria-current="page"{% endif %}>
         <span class="nav-glyph" aria-hidden="true">▤</span><span>Ranks</span>
       </a>
       <a class="bottom-nav-link is-disabled" href="#" aria-disabled="true" tabindex="-1">
         <span class="nav-glyph" aria-hidden="true">♧</span><span>Groups</span>
       </a>
-      <a class="bottom-nav-link is-disabled" href="#" aria-disabled="true" tabindex="-1">
+      <a class="bottom-nav-link{% if active_nav == 'profile' %} is-active{% endif %}" href="/profile"{% if active_nav == 'profile' %} aria-current="page"{% endif %}>
         <span class="nav-glyph" aria-hidden="true">♙</span><span>Profile</span>
       </a>
     </div>

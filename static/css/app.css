@@ -278,6 +278,152 @@ textarea {
   background: var(--color-card);
 }
 
+.leaderboard-page {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.level-progress-card {
+  margin-bottom: 18px;
+  padding: 16px;
+}
+
+.level-progress-title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.level-progress-current {
+  margin: 0;
+  font-weight: 600;
+}
+
+.level-progress-locks {
+  margin-top: 6px;
+}
+
+.level-progress-lock {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.profile-page {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.profile-summary-card {
+  margin-bottom: 16px;
+  padding: 18px;
+}
+
+.profile-username {
+  margin: 0 0 14px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.profile-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.profile-summary-grid p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.profile-summary-grid strong {
+  color: var(--color-text);
+  font-size: 16px;
+}
+
+.profile-track-card {
+  margin: 12px 0;
+}
+
+.profile-track-medal {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+
+.profile-track-counts {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.leaderboard-rank-card {
+  margin-bottom: 16px;
+  padding: 18px;
+}
+
+.leaderboard-rank-title {
+  margin: 0 0 4px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.leaderboard-table-card {
+  overflow: hidden;
+  padding: 0 12px;
+}
+
+.leaderboard-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.leaderboard-table th,
+.leaderboard-table td {
+  height: 52px;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.leaderboard-table th {
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.leaderboard-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.leaderboard-rank-column {
+  width: 58px;
+}
+
+.leaderboard-score-column {
+  width: 76px;
+  text-align: right !important;
+}
+
+.leaderboard-level-column {
+  display: none;
+}
+
+.leaderboard-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leaderboard-table tr.is-current-user {
+  background: #EEF0FF;
+  font-weight: 600;
+}
+
 .problem-detail {
   max-width: 760px;
   margin: 0 auto;
@@ -537,6 +683,11 @@ textarea {
   margin: 0;
 }
 
+.reward-message {
+  margin: 8px 0 0;
+  color: var(--color-muted);
+}
+
 .verdict-card {
   min-width: 0;
   padding: 20px 16px;
@@ -643,5 +794,15 @@ textarea {
 
   .sample-card {
     padding: 16px;
+  }
+
+  .leaderboard-table-card {
+    padding: 0 16px;
+  }
+
+  .leaderboard-level-column {
+    display: table-cell;
+    width: 76px;
+    text-align: center !important;
   }
 }

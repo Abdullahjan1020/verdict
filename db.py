@@ -12,6 +12,8 @@ def init_app(app):
     users = client[app.config["MONGO_DB_NAME"]]["users"]
     users.create_index("username", unique=True, name="unique_users_username")
     users.create_index("email", unique=True, name="unique_users_email")
+    # Supports ordering the global leaderboard by score.
+    users.create_index([("score", -1)], name="users_score_desc")
 
     # TODO (owner writes these)
     problems = client[app.config["MONGO_DB_NAME"]]["problems"]

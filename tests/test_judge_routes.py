@@ -346,8 +346,68 @@ def test_owner_can_read_own_submission(client, status):
         assert result["time_ms"] == 12
 
 
+def test_done_submit_poll_includes_only_reward_fields(client):
+    submission_id = add_submission(client, mode="submit", status="done")
+    submission = next(
+        document
+        for document in client.database["submissions"].documents
+        if document["_id"] == submission_id
+    )
+    submission["rewards"] = {
+        "points": 20,
+        "clean": True,
+        "medal": "gold",
+        "level_unlocked": 3,
+        "streak_current": 4,
+        "private": "do not return",
+    }
+    original_submission = dict(submission)
+
+    response = client.get(
+        "/api/submissions/" + str(submission_id),
+        headers=client.auth_headers,
+    )
+
+    assert response.status_code == 200
+    assert response.get_json()["rewards"] == {
+        "points": 20,
+        "clean": True,
+        "medal": "gold",
+        "level_unlocked": 3,
+        "streak_current": 4,
+    }
+    assert "private" not in response.get_data(as_text=True)
+    assert "testcases" not in response.get_json()
+    assert submission == original_submission
+
+
+@pytest.mark.parametrize(
+    ("mode", "status"),
+    [("submit", "pending"), ("run", "done")],
+)
+def test_poll_omits_rewards_before_done_or_for_run(client, mode, status):
+    submission_id = add_submission(client, mode=mode, status=status)
+    submission = next(
+        document
+        for document in client.database["submissions"].documents
+        if document["_id"] == submission_id
+    )
+    submission["rewards"] = {"points": 10}
+
+    response = client.get(
+        "/api/submissions/" + str(submission_id),
+        headers=client.auth_headers,
+    )
+
+    assert response.status_code == 200
+    assert "rewards" not in response.get_json()
+
+
 def test_other_users_submission_returns_404(client):
     submission_id = add_submission(client, user_id="another-user")
+    submission = client.database["submissions"].documents[-1]
+    submission["status"] = "done"
+    submission["rewards"] = {"points": 100}
 
     response = client.get(
         "/api/submissions/" + str(submission_id),
@@ -356,6 +416,7 @@ def test_other_users_submission_returns_404(client):
 
     assert response.status_code == 404
     assert response.get_json()["error"] == "Submission not found."
+    assert "rewards" not in response.get_json()
 
 
 def test_invalid_submission_id_returns_404(client):

@@ -69,7 +69,42 @@
     time.textContent = "Time: " + result.time_ms + " ms";
     details.append(tests, time);
     card.appendChild(details);
+
+    if (mode === "submit" && result.rewards) {
+      const rewards = result.rewards;
+      if (rewards.points > 0) {
+        appendRewardMessage(card, "+" + String(rewards.points) + " points");
+      }
+      if (rewards.medal) {
+        const medal = String(rewards.medal);
+        appendRewardMessage(
+          card,
+          "Medal earned: " + medal.charAt(0).toUpperCase() + medal.slice(1)
+        );
+      }
+      if (rewards.level_unlocked) {
+        appendRewardMessage(
+          card,
+          "Level unlocked: Level " + String(rewards.level_unlocked)
+        );
+      }
+      if (rewards.streak_current > 0) {
+        const days = Number(rewards.streak_current);
+        appendRewardMessage(
+          card,
+          "Streak: " + String(days) + (days === 1 ? " day" : " days")
+        );
+      }
+    }
+
     results.replaceChildren(card);
+  }
+
+  function appendRewardMessage(card, text) {
+    const message = document.createElement("p");
+    message.className = "reward-message";
+    message.textContent = text;
+    card.appendChild(message);
   }
 
   function pollSubmission(submissionId, mode, pollCount) {

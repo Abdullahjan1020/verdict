@@ -354,6 +354,7 @@ def test_problem_pages_render_list_and_workspace_tabs(client):
 
     assert list_response.status_code == 200
     assert "data-problem-list" in list_response.get_data(as_text=True)
+    assert "data-level-progress" in list_response.get_data(as_text=True)
     assert detail_response.status_code == 200
     detail_html = detail_response.get_data(as_text=True)
     assert 'data-tab="problem"' in detail_html
