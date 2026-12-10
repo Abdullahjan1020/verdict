@@ -6,10 +6,16 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from services.gamification import (
+    LEVEL_RULES,
     check_level_up_and_medal,
     default_gamification_fields,
+    get_streak_for_display,
+    next_streak,
+    pk_date_string,
     record_submit_result,
+    update_streak,
 )
+from services import gamification
 
 
 class FakeUpdateResult:
@@ -73,9 +79,10 @@ class FakeCollection:
     def update_one(self, query, update, upsert=False):
         for document in self.documents:
             if self._matches(document, query):
+                before = deepcopy(document)
                 self._increment_fields(document, update.get("$inc", {}))
                 self._set_fields(document, update.get("$set", {}))
-                return FakeUpdateResult(1)
+                return FakeUpdateResult(int(document != before))
 
         if not upsert:
             return FakeUpdateResult(0)
@@ -177,6 +184,7 @@ def test_first_accepted_scores_once_even_if_recorded_again():
         "points": 10,
         "medal": None,
         "level_unlocked": None,
+        "streak_current": 1,
     }
     assert replay == {
         "first_accepted": False,
@@ -194,6 +202,7 @@ def test_first_accepted_scores_once_even_if_recorded_again():
         "clean": True,
         "medal": None,
         "level_unlocked": None,
+        "streak_current": 1,
     }
 
 
@@ -212,6 +221,7 @@ def test_failed_attempt_then_accepted_uses_attempt_count_and_submit_time():
         "points": 10,
         "medal": None,
         "level_unlocked": None,
+        "streak_current": 1,
     }
     assert progress["attempts"] == 2
     assert progress["first_solved_at"] == accepted_at
@@ -265,6 +275,7 @@ def test_clean_uses_difficulty_threshold_boundaries(
         "points": points,
         "medal": None,
         "level_unlocked": None,
+        "streak_current": 1,
     }
     assert progress["clean"] is expected_clean
     assert db["users"].documents[0]["score"] == points
@@ -437,10 +448,189 @@ def test_gate_uses_post_increment_stats_and_persists_rewards():
         "points": 10,
         "medal": "gold",
         "level_unlocked": 2,
+        "streak_current": 1,
     }
     assert db["submissions"].documents[-1]["rewards"] == {
         "points": 10,
         "clean": True,
         "medal": "gold",
         "level_unlocked": 2,
+        "streak_current": 1,
     }
+
+
+def test_monkeypatched_level_rule_changes_medal_and_unlock(monkeypatch):
+    db = FakeDatabase()
+    user = db["users"].documents[0]
+    user["stats"]["easy"] = {"solved": 1, "clean": 1}
+    monkeypatch.setitem(LEVEL_RULES["easy"], "gold_clean", 1)
+
+    rewards = check_level_up_and_medal(db, user["_id"], "easy")
+
+    assert rewards == {"medal": "gold", "level_unlocked": 2}
+
+
+def test_non_first_accepted_does_not_run_level_check(monkeypatch):
+    db = FakeDatabase()
+    db["progress"].documents.append(
+        {
+            "_id": "solved-progress",
+            "user_id": "user-1",
+            "problem_id": "problem-1",
+            "first_solved_at": datetime(2026, 12, 8, tzinfo=timezone.utc),
+            "attempts": 1,
+        }
+    )
+    calls = []
+    monkeypatch.setattr(
+        gamification,
+        "check_level_up_and_medal",
+        lambda *args: calls.append(args),
+    )
+
+    result = submit(
+        db,
+        "repeat-accepted",
+        datetime(2026, 12, 9, 8, tzinfo=timezone.utc),
+        "Accepted",
+    )
+
+    assert result["first_accepted"] is False
+    assert result["streak_current"] == 1
+    assert calls == []
+    assert db["submissions"].documents[-1]["rewards"]["streak_current"] == 1
+
+
+def test_pk_date_string_applies_pk_offset_to_naive_and_aware_datetimes():
+    assert pk_date_string(datetime(2026, 12, 9, 20, 30)) == "2026-12-10"
+    assert pk_date_string(
+        datetime(2026, 12, 9, 1, tzinfo=timezone(timedelta(hours=5)))
+    ) == "2026-12-09"
+
+
+@pytest.mark.parametrize(
+    ("last_active", "today", "current", "best", "expected"),
+    [
+        ("2026-12-09", "2026-12-09", 4, 6, (4, 6)),
+        ("2026-12-08", "2026-12-09", 4, 4, (5, 5)),
+        ("2026-12-07", "2026-12-09", 8, 8, (1, 8)),
+        (None, "2026-12-09", 0, 0, (1, 1)),
+    ],
+)
+def test_next_streak_dates(last_active, today, current, best, expected):
+    assert next_streak(last_active, today, current, best) == expected
+
+
+def test_update_streak_compare_and_set_increments_yesterday():
+    db = FakeDatabase()
+    user = db["users"].documents[0]
+    user.update(
+        {
+            "last_active_date": "2026-12-08",
+            "streak_current": 2,
+            "streak_best": 4,
+        }
+    )
+
+    streak = update_streak(
+        db,
+        user["_id"],
+        datetime(2026, 12, 9, 8, tzinfo=timezone.utc),
+    )
+
+    assert streak == {"streak_current": 3, "streak_best": 4}
+    assert user["last_active_date"] == "2026-12-09"
+
+
+def test_update_streak_retries_once_after_compare_and_set_race(monkeypatch):
+    db = FakeDatabase()
+    users = db["users"]
+    user = users.documents[0]
+    user.update(
+        {
+            "last_active_date": "2026-12-08",
+            "streak_current": 2,
+            "streak_best": 2,
+        }
+    )
+    original_update = users.update_one
+    calls = []
+
+    def race_then_update(query, update, upsert=False):
+        calls.append(query)
+        if len(calls) == 1:
+            user.update(
+                {
+                    "last_active_date": "2026-12-09",
+                    "streak_current": 5,
+                    "streak_best": 5,
+                }
+            )
+        return original_update(query, update, upsert)
+
+    monkeypatch.setattr(users, "update_one", race_then_update)
+
+    streak = update_streak(
+        db,
+        user["_id"],
+        datetime(2026, 12, 9, 8, tzinfo=timezone.utc),
+    )
+
+    assert len(calls) == 2
+    assert streak == {"streak_current": 5, "streak_best": 5}
+
+
+def test_update_streak_gives_up_after_second_compare_and_set_conflict(monkeypatch):
+    db = FakeDatabase()
+    users = db["users"]
+    user = users.documents[0]
+    user.update({"last_active_date": "2026-12-08", "streak_current": 2})
+    original_update = users.update_one
+    calls = []
+
+    def always_race(query, update, upsert=False):
+        calls.append(query)
+        user["last_active_date"] = "2026-12-" + str(8 - len(calls))
+        return original_update(query, update, upsert)
+
+    monkeypatch.setattr(users, "update_one", always_race)
+
+    streak = update_streak(
+        db,
+        user["_id"],
+        datetime(2026, 12, 9, 8, tzinfo=timezone.utc),
+    )
+
+    assert len(calls) == 2
+    assert streak == {"streak_current": 2, "streak_best": 0}
+
+
+@pytest.mark.parametrize(
+    ("last_active", "expected"),
+    [
+        ("2026-12-10", 3),
+        ("2026-12-09", 3),
+        ("2026-12-08", 0),
+        (None, 0),
+    ],
+)
+def test_get_streak_for_display_does_not_show_stale_streak(last_active, expected):
+    user = {"last_active_date": last_active, "streak_current": 3}
+    now = datetime(2026, 12, 10, 8, tzinfo=timezone.utc)
+
+    assert get_streak_for_display(user, now) == expected
+
+
+def test_wrong_answer_and_staff_accepted_do_not_update_streak():
+    db = FakeDatabase()
+    submit(db, "wrong", datetime(2026, 12, 9, 8, tzinfo=timezone.utc), "Wrong Answer")
+    assert db["users"].documents[0]["last_active_date"] is None
+
+    staff_db = FakeDatabase(role="admin")
+    submit(
+        staff_db,
+        "staff-accepted",
+        datetime(2026, 12, 9, 8, tzinfo=timezone.utc),
+        "Accepted",
+    )
+    assert staff_db["users"].documents[0]["last_active_date"] is None

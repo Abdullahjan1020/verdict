@@ -1,7 +1,10 @@
-from datetime import timezone
+from datetime import datetime, timedelta, timezone
 
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
+
+
+STREAK_UTC_OFFSET_HOURS = 5
 
 
 # Keep every scoring and progression threshold in this one rules table.
@@ -81,6 +84,83 @@ def _utc_datetime(value):
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
     return value.astimezone(timezone.utc)
+
+
+def pk_date_string(dt):
+    # Naive dates follow the same UTC assumption as MongoDB timestamps.
+    local_time = _utc_datetime(dt) + timedelta(hours=STREAK_UTC_OFFSET_HOURS)
+    return local_time.date().isoformat()
+
+
+def next_streak(last_active_date, today, current, best):
+    today_date = datetime.strptime(today, "%Y-%m-%d").date()
+    if last_active_date is None:
+        new_current = 1
+    else:
+        last_date = datetime.strptime(last_active_date, "%Y-%m-%d").date()
+        if last_date == today_date:
+            new_current = current
+        elif last_date == today_date - timedelta(days=1):
+            new_current = current + 1
+        else:
+            new_current = 1
+
+    return new_current, max(best, new_current)
+
+
+def update_streak(db, user_id, submission_created_at):
+    today = pk_date_string(submission_created_at)
+    user = db["users"].find_one({"_id": user_id})
+    if user is None:
+        raise ValueError("User not found when updating streak.")
+
+    # Retry one time if another accepted submit changed the streak concurrently.
+    for attempt in range(2):
+        old_date = user.get("last_active_date")
+        streak_current, streak_best = next_streak(
+            old_date,
+            today,
+            user.get("streak_current", 0),
+            user.get("streak_best", 0),
+        )
+        result = db["users"].update_one(
+            {"_id": user_id, "last_active_date": old_date},
+            {
+                "$set": {
+                    "streak_current": streak_current,
+                    "streak_best": streak_best,
+                    "last_active_date": today,
+                }
+            },
+        )
+        if result.modified_count == 1:
+            return {
+                "streak_current": streak_current,
+                "streak_best": streak_best,
+            }
+        if attempt == 0:
+            user = db["users"].find_one({"_id": user_id})
+            if user is None:
+                raise ValueError("User not found when retrying streak update.")
+
+    return {
+        "streak_current": user.get("streak_current", 0),
+        "streak_best": user.get("streak_best", 0),
+    }
+
+
+def get_streak_for_display(user, now=None):
+    last_active_date = user.get("last_active_date")
+    if last_active_date is None:
+        return 0
+
+    if now is None:
+        now = datetime.now(timezone.utc)
+    today = datetime.strptime(pk_date_string(now), "%Y-%m-%d").date()
+    last_date = datetime.strptime(last_active_date, "%Y-%m-%d").date()
+    if last_date < today - timedelta(days=1):
+        return 0
+    return int(user.get("streak_current", 0))
 
 
 def check_level_up_and_medal(db, user_id, difficulty):
@@ -167,6 +247,7 @@ def record_submit_result(db, submission, verdict_data):
         "problem_id": submission["problem_id"],
     }
 
+    progress_already_solved = False
     try:
         db["progress"].update_one(
             dict(progress_key, first_solved_at=None),
@@ -183,11 +264,15 @@ def record_submit_result(db, submission, verdict_data):
             upsert=True,
         )
     except DuplicateKeyError:
-        # A unique progress row with a solved date means this problem is solved.
-        return no_rewards
+        # A unique solved row cannot count another attempt.
+        progress_already_solved = True
 
     if verdict_data.get("verdict") != "Accepted":
         return no_rewards
+
+    streak = update_streak(db, user["_id"], submission["created_at"])
+    if progress_already_solved:
+        return _record_streak_only_result(db, submission, streak)
 
     solved_at = _utc_datetime(submission["created_at"])
     progress = db["progress"].find_one_and_update(
@@ -196,7 +281,7 @@ def record_submit_result(db, submission, verdict_data):
         return_document=ReturnDocument.AFTER,
     )
     if progress is None:
-        return no_rewards
+        return _record_streak_only_result(db, submission, streak)
 
     started_at = _utc_datetime(progress["started_at"])
     time_taken_sec = max(0, int((solved_at - started_at).total_seconds()))
@@ -227,18 +312,34 @@ def record_submit_result(db, submission, verdict_data):
         "points": points,
         "medal": rewards["medal"],
         "level_unlocked": rewards["level_unlocked"],
+        "streak_current": streak["streak_current"],
+    }
+    _store_submit_rewards(db, submission["_id"], result)
+    return result
+
+
+def _record_streak_only_result(db, submission, streak):
+    result = {
+        "first_accepted": False,
+        "clean": False,
+        "points": 0,
+        "medal": None,
+        "level_unlocked": None,
+        "streak_current": streak["streak_current"],
+    }
+    _store_submit_rewards(db, submission["_id"], result)
+    return result
+
+
+def _store_submit_rewards(db, submission_id, result):
+    rewards = {
+        "points": result["points"],
+        "clean": result["clean"],
+        "medal": result["medal"],
+        "level_unlocked": result["level_unlocked"],
+        "streak_current": result["streak_current"],
     }
     db["submissions"].update_one(
-        {"_id": submission["_id"]},
-        {
-            "$set": {
-                "rewards": {
-                    "points": points,
-                    "clean": clean,
-                    "medal": rewards["medal"],
-                    "level_unlocked": rewards["level_unlocked"],
-                }
-            }
-        },
+        {"_id": submission_id},
+        {"$set": {"rewards": rewards}},
     )
-    return result
