@@ -6,6 +6,7 @@ from flask import Flask
 from flask_jwt_extended import JWTManager
 from routes.auth import auth
 from routes.judge import judge
+from routes.leaderboard import leaderboard
 from routes.pages import pages
 from routes.problems import problems
 from services.worker import start_worker
@@ -31,6 +32,7 @@ def create_app():
     app.register_blueprint(auth)
     app.register_blueprint(judge)
     app.register_blueprint(problems)
+    app.register_blueprint(leaderboard)
     app.register_blueprint(pages)
     # The debug reloader starts the app twice, so only its serving process starts a worker.
     debug_enabled = app.debug or os.environ.get("FLASK_DEBUG") == "1"
@@ -41,7 +43,7 @@ def create_app():
     return app
 
 
-app = create_app()
+app = create_app()  
 
 
 if __name__ == "__main__":
