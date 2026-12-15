@@ -8,6 +8,7 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 from pymongo.errors import DuplicateKeyError
 from routes.helpers import get_user_or_401
+from services.leaderboard import rank_entries
 
 
 groups = Blueprint("groups", __name__, url_prefix="/api")
@@ -179,6 +180,52 @@ def group_detail(group_id):
             "owner_username": owner.get("username") if owner else None,
             "created_at": group["created_at"].isoformat(),
         }
+    )
+
+
+@groups.get("/groups/<group_id>/leaderboard")
+@jwt_required()
+def group_leaderboard(group_id):
+    parsed_id = _group_id(group_id)
+    if parsed_id is None:
+        return jsonify(error="Group not found."), 404
+
+    database = get_db()
+    user, error = get_user_or_401(database)
+    if error is not None:
+        return error
+    group = _member_group(parsed_id, user["_id"])
+    if group is None:
+        return jsonify(error="Group not found."), 404
+
+    rows = list(
+        database["users"]
+        .find(
+            {"_id": {"$in": group["members"]}},
+            {"_id": 0, "username": 1, "score": 1},
+        )
+        .sort([("score", -1), ("username", 1)])
+    )
+    ranked = rank_entries(rows, skip=0, first_rank=1)
+    entries = []
+    my_rank = None
+    for row in ranked:
+        is_me = row["username"] == user["username"]
+        entries.append(
+            {
+                "rank": row["rank"],
+                "username": row["username"],
+                "score": row["score"],
+                "is_me": is_me,
+            }
+        )
+        if is_me:
+            my_rank = row["rank"]
+
+    return jsonify(
+        group={"id": str(group["_id"]), "name": group["name"]},
+        entries=entries,
+        my_rank=my_rank,
     )
 
 

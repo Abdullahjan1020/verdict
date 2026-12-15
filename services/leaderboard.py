@@ -13,14 +13,14 @@ def rank_entries(rows, skip, first_rank):
         else:
             rank = skip + index + 1
 
-        entries.append(
-            {
-                "rank": rank,
-                "username": row["username"],
-                "score": row["score"],
-                "level": row["level"],
-            }
-        )
+        entry = {
+            "rank": rank,
+            "username": row["username"],
+            "score": row["score"],
+        }
+        if "level" in row:
+            entry["level"] = row["level"]
+        entries.append(entry)
         previous_score = row["score"]
         previous_rank = rank
         index += 1
