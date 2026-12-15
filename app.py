@@ -5,6 +5,7 @@ from db import init_app as init_db
 from flask import Flask
 from flask_jwt_extended import JWTManager
 from routes.auth import auth
+from routes.groups import groups
 from routes.judge import judge
 from routes.leaderboard import leaderboard
 from routes.pages import pages
@@ -30,6 +31,7 @@ def create_app():
     jwt.init_app(app)
     init_db(app)
     app.register_blueprint(auth)
+    app.register_blueprint(groups)
     app.register_blueprint(judge)
     app.register_blueprint(problems)
     app.register_blueprint(leaderboard)

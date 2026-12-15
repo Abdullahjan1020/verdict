@@ -57,7 +57,7 @@ Collections: `users`, `problems`, `testcases` (3-10 per problem), `submissions`,
 `progress`, `groups`.
 Indexes: unique `users.username` and `users.email`; unique `problems.slug`; unique
 `(user_id, problem_id)` on `progress`; `users.score` descending; `problems.difficulty`
-+ `tags`; unique `groups.invite_code`.
++ `tags`; unique `groups.invite_code`; `groups.members` (multikey).
 Roles: `student` (default), `instructor`, `admin`.
 Extra `users` fields: `score`, `level` (1-3), `stats` (per difficulty: `solved`,
 `clean`), `medals` (per difficulty: `gold` | `bronze` | none), `streak_current`,
@@ -66,6 +66,18 @@ Extra `progress` fields: `difficulty` (denormalized), `started_at`, `attempts`,
 `first_solved_at`, `time_taken_sec`, `clean` (bool).
 Extra `submissions` fields: `language`, `status` (`pending` | `running` | `done`),
 `verdict`, `passed`, `total`.
+
+## Groups (Day 5)
+- Group documents contain `_id`, `name`, `invite_code`, `owner_id`, `members`, and
+  `created_at`. `members` contains user ObjectIds only, with the owner at index 0.
+- Names are trimmed strings of 3-30 characters and are not unique.
+- Invite codes are six characters selected from
+  `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`; retry duplicate-key collisions up to five times.
+- A group has at most 30 members. A user may own at most three groups; the owned-group
+  count check can race slightly.
+- Only members may view a group's details. Non-members and malformed group IDs receive
+  404 responses. Owners cannot leave; they must delete their group instead.
+- API responses never expose the `members` array, user IDs, or password hashes.
 
 ## Auth
 - Hash passwords with `werkzeug.security`. Never store or log plain passwords.

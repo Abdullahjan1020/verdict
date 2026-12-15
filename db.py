@@ -38,8 +38,16 @@ def init_app(app):
         [("status", 1), ("created_at", 1)],
         name="submissions_status_created_at",
     )
+    groups = client[app.config["MONGO_DB_NAME"]]["groups"]
+    groups.create_index("invite_code", unique=True, name="unique_groups_invite_code")
+    # Supports membership lookups; MongoDB treats this array index as multikey.
+    groups.create_index("members", name="groups_members")
 
 
 def get_db():
     client = current_app.extensions["mongo_client"]
     return client[current_app.config["MONGO_DB_NAME"]]
+
+
+def get_groups():
+    return get_db()["groups"]
