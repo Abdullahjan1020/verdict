@@ -36,7 +36,6 @@ textarea {
 
 .app-shell {
   min-height: 100dvh;
-  padding-bottom: calc(76px + env(safe-area-inset-bottom));
 }
 
 .app-header {
@@ -53,7 +52,7 @@ textarea {
 
 .app-main {
   padding-top: 16px;
-  padding-bottom: 24px;
+  padding-bottom: calc(68px + env(safe-area-inset-bottom));
 }
 
 .welcome-card,
@@ -774,6 +773,29 @@ textarea {
   opacity: 0.75;
 }
 
+.header-logout-hit {
+  display: inline-flex;
+  min-width: 48px;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.header-logout-hit:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.header-logout-label {
+  padding: 3px 7px;
+  font-size: 12px;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
 .nav-glyph {
   font-size: 20px;
   line-height: 1;
@@ -783,7 +805,6 @@ textarea {
 .group-detail-page {
   max-width: 760px;
   margin: 0 auto;
-  padding-bottom: 28px;
 }
 
 .groups-page-grid {

@@ -17,7 +17,9 @@
     <div class="d-flex align-items-center gap-2">
       {% if current_user %}
       <span class="small text-muted d-none d-sm-inline">Signed in as {{ current_user }}</span>
-      <button class="btn btn-outline-secondary btn-sm touch-target" type="button" data-logout>Log out</button>
+      <button class="header-logout-hit" type="button" data-logout>
+        <span class="btn btn-outline-secondary btn-sm header-logout-label" aria-hidden="true">Log out</span>
+      </button>
       {% else %}
       <a class="btn btn-outline-secondary btn-sm touch-target" href="/login">Log in</a>
       <a class="btn btn-primary btn-sm touch-target" href="/register">Register</a>
