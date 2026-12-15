@@ -779,6 +779,154 @@ textarea {
   line-height: 1;
 }
 
+.groups-page,
+.group-detail-page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding-bottom: 28px;
+}
+
+.groups-page-grid {
+  display: grid;
+  gap: 18px;
+}
+
+.groups-panel {
+  padding: 18px;
+}
+
+.section-title {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.group-form {
+  display: grid;
+  gap: 10px;
+}
+
+.group-form label {
+  font-weight: 600;
+}
+
+.group-form input {
+  min-height: 48px;
+  font-size: 16px;
+}
+
+.group-form-error {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.group-cards {
+  display: grid;
+  gap: 10px;
+}
+
+.group-card {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+}
+
+.group-card-copy {
+  min-width: 0;
+}
+
+.group-card-name {
+  overflow: hidden;
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.group-card-count,
+.group-member-count {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.group-card-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.group-detail-heading-copy {
+  min-width: 0;
+}
+
+.group-detail-title {
+  overflow-wrap: anywhere;
+}
+
+.group-member-count {
+  margin-top: 6px;
+}
+
+.group-invite-card {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 18px;
+}
+
+.group-invite-actions {
+  display: flex;
+  min-width: 0;
+  gap: 8px;
+}
+
+.group-invite-code {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 48px;
+  font-family: var(--font-code);
+  font-size: 16px;
+  letter-spacing: 0.08em;
+}
+
+.group-copy-message,
+.group-action-message {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.group-leaderboard {
+  margin-bottom: 18px;
+}
+
+.group-leaderboard-card {
+  padding: 0 8px;
+}
+
+.group-leaderboard .leaderboard-rank-column {
+  width: 52px;
+}
+
+.group-leaderboard .leaderboard-score-column {
+  width: 64px;
+}
+
+.group-leaderboard .leaderboard-table th,
+.group-leaderboard .leaderboard-table td {
+  padding-right: 4px;
+  padding-left: 4px;
+}
+
+.group-actions {
+  display: grid;
+  gap: 10px;
+}
+
 @media (min-width: 768px) {
   .app-main {
     padding-top: 28px;

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}{{ group.name }} · Verdict{% endblock %}
+
+{% block content %}
+<section class="group-detail-page" data-group-detail
+         data-group-id="{{ group.id }}" data-is-owner="{{ 'true' if group.is_owner else 'false' }}">
+  <div class="page-heading">
+    <div class="group-detail-heading-copy">
+      <p class="eyebrow">PRIVATE GROUP</p>
+      <h1 class="page-title group-detail-title">{{ group.name }}</h1>
+      <p class="group-member-count">{{ group.member_count }} members</p>
+    </div>
+  </div>
+
+  <section class="welcome-card group-invite-card" aria-labelledby="invite-code-heading">
+    <div class="group-invite-copy">
+      <h2 class="section-title" id="invite-code-heading">Invite code</h2>
+      <p class="text-muted mb-0">Share this code with someone you want to invite.</p>
+    </div>
+    <div class="group-invite-actions">
+      <input class="form-control group-invite-code" type="text" value="{{ group.invite_code }}"
+             readonly aria-label="Group invite code" data-invite-code>
+      <button class="btn btn-outline-primary touch-target" type="button" data-copy-code>Copy</button>
+    </div>
+    <p class="group-copy-message d-none" role="status" aria-live="polite" data-copy-message></p>
+  </section>
+
+  <section class="group-leaderboard" aria-labelledby="group-leaderboard-heading">
+    <h2 class="section-title" id="group-leaderboard-heading">Leaderboard</h2>
+    <p class="inline-message d-none" role="status" aria-live="polite" data-group-message></p>
+    <div class="sample-card leaderboard-table-card group-leaderboard-card">
+      <table class="leaderboard-table">
+        <thead>
+          <tr>
+            <th scope="col" class="leaderboard-rank-column">Rank</th>
+            <th scope="col">Name</th>
+            <th scope="col" class="leaderboard-score-column">Score</th>
+          </tr>
+        </thead>
+        <tbody data-group-entries></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="group-actions">
+    {% if group.is_owner %}
+    <button class="btn btn-outline-danger touch-target" type="button" data-delete-group>Delete group</button>
+    {% else %}
+    <button class="btn btn-outline-danger touch-target" type="button" data-leave-group>Leave group</button>
+    {% endif %}
+    <p class="group-action-message d-none" role="alert" aria-live="polite" data-action-message></p>
+  </div>
+</section>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/group-detail.js') }}" defer></script>
+{% endblock %}

@@ -1,11 +1,13 @@
 from functools import wraps
 
-from flask import Blueprint, jsonify, redirect, render_template, request, url_for
+from bson import ObjectId
+from bson.errors import InvalidId
+from flask import Blueprint, abort, jsonify, redirect, render_template, request, url_for
 from flask_jwt_extended import get_jwt_identity, jwt_required, verify_jwt_in_request
 from flask_jwt_extended.exceptions import JWTExtendedException
 from jwt.exceptions import PyJWTError
 
-from db import get_db
+from db import get_db, get_groups
 from routes.helpers import (
     get_user_or_401,
     required_level_for_problem,
@@ -79,6 +81,48 @@ def leaderboard_page():
         "leaderboard.html",
         current_user=get_jwt_identity(),
         active_nav="leaderboard",
+    )
+
+
+@pages.get("/groups")
+@page_login_required
+def groups_page():
+    return render_template(
+        "groups.html",
+        current_user=get_jwt_identity(),
+        active_nav="groups",
+    )
+
+
+@pages.get("/groups/<group_id>")
+@page_login_required
+def group_detail_page(group_id):
+    try:
+        parsed_id = ObjectId(group_id)
+    except (InvalidId, TypeError):
+        abort(404)
+
+    database = get_db()
+    user, error = get_user_or_401(database)
+    if error is not None:
+        abort(404)
+    group = get_groups().find_one({"_id": parsed_id, "members": user["_id"]})
+    if group is None:
+        abort(404)
+
+    members = group.get("members", [])
+    page_group = {
+        "id": str(group["_id"]),
+        "name": group["name"],
+        "invite_code": group["invite_code"],
+        "member_count": len(members),
+        "is_owner": bool(members) and members[0] == user["_id"],
+    }
+    return render_template(
+        "group_detail.html",
+        current_user=get_jwt_identity(),
+        active_nav="groups",
+        group=page_group,
     )
 
 

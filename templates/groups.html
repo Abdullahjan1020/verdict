@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}Groups · Verdict{% endblock %}
+
+{% block content %}
+<section class="groups-page" data-groups>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">YOUR COMMUNITY</p>
+      <h1 class="page-title">Groups</h1>
+    </div>
+  </div>
+
+  <div class="groups-page-grid">
+    <section class="welcome-card groups-panel" aria-labelledby="create-group-heading">
+      <h2 class="section-title" id="create-group-heading">Create a group</h2>
+      <form class="group-form" data-create-group>
+        <label for="group-name">Group name</label>
+        <input class="form-control" id="group-name" name="name" minlength="3" maxlength="30" required>
+        <p class="group-form-error d-none" role="alert" aria-live="polite" data-create-error></p>
+        <button class="btn btn-primary touch-target" type="submit">Create group</button>
+      </form>
+    </section>
+
+    <section class="welcome-card groups-panel" aria-labelledby="join-group-heading">
+      <h2 class="section-title" id="join-group-heading">Join a group</h2>
+      <form class="group-form" data-join-group>
+        <label for="invite-code">Invite code</label>
+        <input class="form-control" id="invite-code" name="invite_code" maxlength="6"
+               autocapitalize="characters" autocomplete="off" autocorrect="off"
+               spellcheck="false" required>
+        <p class="group-form-error d-none" role="alert" aria-live="polite" data-join-error></p>
+        <button class="btn btn-outline-primary touch-target" type="submit">Join group</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="my-groups-heading">
+      <h2 class="section-title" id="my-groups-heading">My groups</h2>
+      <p class="inline-message" role="status" aria-live="polite" data-groups-message>Loading groups…</p>
+      <div class="group-cards" data-groups-list></div>
+    </section>
+  </div>
+</section>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/groups.js') }}" defer></script>
+{% endblock %}
