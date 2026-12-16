@@ -2,7 +2,17 @@ from functools import wraps
 
 from bson import ObjectId
 from bson.errors import InvalidId
-from flask import Blueprint, abort, jsonify, redirect, render_template, request, url_for
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    url_for,
+)
 from flask_jwt_extended import get_jwt_identity, jwt_required, verify_jwt_in_request
 from flask_jwt_extended.exceptions import JWTExtendedException
 from jwt.exceptions import PyJWTError
@@ -17,6 +27,8 @@ from services.gamification import can_access_difficulty
 
 
 pages = Blueprint("pages", __name__)
+THEME_COLOR = "#4F46E5"
+BACKGROUND_COLOR = "#F6F7FB"
 
 
 # Redirect browser pages to login when the JWT is missing or invalid.
@@ -52,6 +64,53 @@ def register_page():
 @pages.get("/health")
 def health():
     return jsonify(status="ok")
+
+
+@pages.get("/manifest.json")
+def web_manifest():
+    response = jsonify(
+        {
+            "name": "Verdict",
+            "short_name": "Verdict",
+            "start_url": "/problems",
+            "scope": "/",
+            "display": "standalone",
+            "background_color": BACKGROUND_COLOR,
+            "theme_color": THEME_COLOR,
+            "icons": [
+                {
+                    "src": "/static/icons/icon-192.png",
+                    "sizes": "192x192",
+                    "type": "image/png",
+                    "purpose": "any maskable",
+                },
+                {
+                    "src": "/static/icons/icon-512.png",
+                    "sizes": "512x512",
+                    "type": "image/png",
+                    "purpose": "any maskable",
+                },
+            ],
+        }
+    )
+    response.mimetype = "application/manifest+json"
+    return response
+
+
+@pages.get("/sw.js")
+def service_worker():
+    response = send_from_directory(
+        current_app.static_folder,
+        "sw.js",
+        mimetype="application/javascript",
+    )
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+@pages.get("/offline")
+def offline_page():
+    return render_template("offline.html")
 
 
 @pages.get("/problems")

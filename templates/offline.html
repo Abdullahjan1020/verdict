@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#4F46E5">
+  <title>Offline · Verdict</title>
+  <style>
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: #F6F7FB; color: #151A2D; font: 16px sans-serif; text-align: center; }
+    main { max-width: 28rem; }
+    button { min-height: 48px; padding: 0 18px; border: 0; border-radius: 12px; background: #4F46E5; color: white; font: inherit; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Verdict</h1>
+    <p>You are offline. Reconnect and try again.</p>
+    <button type="button" id="retry">Retry</button>
+  </main>
+  <script>
+    document.getElementById("retry").addEventListener("click", function () {
+      window.location.reload();
+    });
+  </script>
+</body>
+</html>
