@@ -390,6 +390,14 @@ def test_seed_definitions_have_twelve_medium_problems():
     assert sum(1 for problem in PROBLEMS if problem["difficulty"] == "medium") == 12
 
 
+def test_seed_definitions_have_six_hard_problems():
+    assert sum(1 for problem in PROBLEMS if problem["difficulty"] == "hard") == 6
+
+
+def test_seed_definitions_have_thirty_problems():
+    assert len(PROBLEMS) == 30
+
+
 def test_seeded_problem_documents_do_not_include_solutions():
     database = FakeSeedDatabase()
 
