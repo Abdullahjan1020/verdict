@@ -106,8 +106,8 @@ Extra `submissions` fields: `language`, `status` (`pending` | `running` | `done`
 - Submission lifecycle: `pending` -> `running` -> `done`. The worker thread claims jobs
   atomically (`find_one_and_update`). Run gunicorn with 1 worker and a few threads.
 - Recover `running` submissions older than 60 seconds at worker startup and every 60
-  seconds. Increment `recovery_count` and requeue the first two recoveries; on the
-  third, mark the submission `done` with `Internal Error` without counting an attempt.
+  seconds. Increment `recovery_count` and requeue three times; on the next stale
+  recovery, mark the submission `done` with `Internal Error` without counting an attempt.
 - Add a per-user cooldown between submissions (check the last submission time).
 - Scoring: points only on a user's first Accepted for a problem (Easy 10, Medium 20,
   Hard 40). Make the check atomic using the unique index on `progress`.
@@ -160,9 +160,10 @@ hard-code them anywhere else.
 ## PWA rules (Day 5, optional)
 - `manifest.json`: name, short_name, icons (192 and 512, maskable), `display: standalone`,
   theme color.
-- Service worker uses a versioned cache name (e.g. `verdict-static-v1`). Cache static
-  files only. NEVER cache `/api/` requests; use network-first for pages and offer a
-  simple offline fallback page.
+- The public `/offline` route serves the offline fallback page.
+- Service worker uses a versioned cache name (e.g. `verdict-static-v2`). Static files
+  use network-first with cached fallback; pages use network-first with `/offline` on
+  network failure. Cache static files only. NEVER cache `/api/` requests.
 
 ## Secrets and config
 - Never commit `.env`. Keep `.env.example` updated with variable names only.

@@ -366,10 +366,11 @@ def test_stale_running_submissions_are_recovered_only_after_age_limit():
     [
         (0, "pending", 1, None),
         (1, "pending", 2, None),
-        (2, "done", 3, "Internal Error"),
+        (2, "pending", 3, None),
+        (3, "done", 4, "Internal Error"),
     ],
 )
-def test_stale_recovery_count_requeues_then_stops(
+def test_stale_recovery_requeues_three_times_then_stops(
     recovery_count,
     expected_status,
     expected_count,

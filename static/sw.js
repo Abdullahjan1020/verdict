@@ -1,4 +1,4 @@
-const CACHE_NAME = "verdict-static-v1";
+const CACHE_NAME = "verdict-static-v2";
 // Bump the version whenever static files change.
 const CORE_FILES = [
   "/offline",
@@ -65,17 +65,21 @@ self.addEventListener("fetch", function (event) {
   if (url.pathname.startsWith("/static/")) {
     event.respondWith(
       caches.open(CACHE_NAME).then(function (cache) {
-        return cache.match(request).then(function (cachedResponse) {
-          if (cachedResponse) {
-            return cachedResponse;
-          }
-          return fetch(request).then(function (networkResponse) {
+        return fetch(request).then(function (networkResponse) {
             if (networkResponse.ok) {
-              cache.put(request, networkResponse.clone());
+              return cache.put(request, networkResponse.clone()).then(function () {
+                return networkResponse;
+              });
             }
             return networkResponse;
+          }).catch(function (networkError) {
+            return cache.match(request).then(function (cachedResponse) {
+              if (cachedResponse) {
+                return cachedResponse;
+              }
+              throw networkError;
+            });
           });
-        });
       })
     );
   }

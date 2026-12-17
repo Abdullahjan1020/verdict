@@ -31,7 +31,15 @@ THEME_COLOR = "#4F46E5"
 BACKGROUND_COLOR = "#F6F7FB"
 
 
-# Redirect browser pages to login when the JWT is missing or invalid.
+# Public pages ignore invalid tokens; protected pages redirect when verification fails.
+def _optional_page_identity():
+    try:
+        verify_jwt_in_request(optional=True)
+    except (JWTExtendedException, PyJWTError):
+        return None
+    return get_jwt_identity()
+
+
 def page_login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
@@ -45,9 +53,8 @@ def page_login_required(view):
 
 
 @pages.get("/")
-@jwt_required(optional=True)
 def home():
-    return render_template("base.html", current_user=get_jwt_identity())
+    return render_template("base.html", current_user=_optional_page_identity())
 
 
 @pages.get("/login")
@@ -56,9 +63,8 @@ def login_page():
 
 
 @pages.get("/register")
-@jwt_required(optional=True)
 def register_page():
-    return render_template("register.html", current_user=get_jwt_identity())
+    return render_template("register.html", current_user=_optional_page_identity())
 
 
 @pages.get("/health")

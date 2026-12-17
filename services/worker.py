@@ -99,7 +99,7 @@ def recover_stale_submissions(db, max_age_sec=60):
         {
             **stale_query,
             "$or": [
-                {"recovery_count": {"$lt": MAX_STALE_RECOVERIES - 1}},
+                {"recovery_count": {"$lt": MAX_STALE_RECOVERIES}},
                 {"recovery_count": {"$exists": False}},
             ],
         },
@@ -111,7 +111,7 @@ def recover_stale_submissions(db, max_age_sec=60):
     submissions.update_many(
         {
             **stale_query,
-            "recovery_count": {"$gte": MAX_STALE_RECOVERIES - 1},
+            "recovery_count": {"$gte": MAX_STALE_RECOVERIES},
         },
         {
             "$inc": {"recovery_count": 1},
