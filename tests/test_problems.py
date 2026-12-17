@@ -373,14 +373,26 @@ def test_locked_problem_page_shows_level_without_problem_content(client):
     assert "SECRET HIDDEN" not in body
 
 
-def test_seed_definitions_have_six_problems_and_sample_cases():
-    assert len(PROBLEMS) == 6
+def test_seed_definitions_have_sample_cases():
     for difficulty in ("easy", "medium", "hard"):
-        assert sum(1 for problem in PROBLEMS if problem["difficulty"] == difficulty) == 2
+        assert sum(1 for problem in PROBLEMS if problem["difficulty"] == difficulty) >= 2
     for problem in PROBLEMS:
-        assert 3 <= len(problem["testcases"]) <= 5
+        assert 3 <= len(problem["testcases"]) <= 10
         assert any(testcase["is_sample"] for testcase in problem["testcases"])
         assert isinstance(problem["tags"], list)
+
+
+def test_seed_definitions_have_twelve_easy_problems():
+    assert sum(1 for problem in PROBLEMS if problem["difficulty"] == "easy") == 12
+
+
+def test_seeded_problem_documents_do_not_include_solutions():
+    database = FakeSeedDatabase()
+
+    seed_problems(database)
+
+    assert len(database["problems"].documents) == len(PROBLEMS)
+    assert all("solution" not in problem for problem in database["problems"].documents)
 
 
 def test_seeding_twice_upserts_problems_and_replaces_testcases():
@@ -391,7 +403,14 @@ def test_seeding_twice_upserts_problems_and_replaces_testcases():
 
     stored_problems = database["problems"].documents
     stored_testcases = database["testcases"].documents
-    assert len(stored_problems) == 6
-    assert len({problem["slug"] for problem in stored_problems}) == 6
-    assert len(stored_testcases) == 18
-    assert sum(1 for testcase in stored_testcases if testcase["is_sample"]) == 6
+    assert len(stored_problems) == len(PROBLEMS)
+    assert len({problem["slug"] for problem in stored_problems}) == len(PROBLEMS)
+    assert len(stored_testcases) == sum(
+        len(problem["testcases"]) for problem in PROBLEMS
+    )
+    assert sum(1 for testcase in stored_testcases if testcase["is_sample"]) == sum(
+        1
+        for problem in PROBLEMS
+        for testcase in problem["testcases"]
+        if testcase["is_sample"]
+    )

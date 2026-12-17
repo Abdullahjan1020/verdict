@@ -44,7 +44,9 @@ verdict/
   templates/             # base.html (mobile-first layout) + page templates
   static/
     css/  js/  icons/    # js/api.js = fetch helper; manifest.json; icons 192/512
-  scripts/seed_problems.py
+  scripts/
+    problem_data/       # easy.py, medium.py, hard.py; __init__.py exports PROBLEMS
+    seed_problems.py
   tests/
   requirements.txt
   .env.example
