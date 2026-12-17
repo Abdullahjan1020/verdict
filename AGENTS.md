@@ -59,7 +59,9 @@ Collections: `users`, `problems`, `testcases` (3-10 per problem), `submissions`,
 `progress`, `groups`.
 Indexes: unique `users.username` and `users.email`; unique `problems.slug`; unique
 `(user_id, problem_id)` on `progress`; `users.score` descending; `problems.difficulty`
-+ `tags`; unique `groups.invite_code`; `groups.members` (multikey).
++ `tags`; unique `groups.invite_code`; `groups.members` (multikey); TTL on
+`submissions.created_at` after 86400 seconds, partial to `mode: "run"` only. Submit
+documents must never expire.
 Roles: `student` (default), `instructor`, `admin`.
 Extra `users` fields: `score`, `level` (1-3), `stats` (per difficulty: `solved`,
 `clean`), `medals` (per difficulty: `gold` | `bronze` | none), `streak_current`,
@@ -103,6 +105,9 @@ Extra `submissions` fields: `language`, `status` (`pending` | `running` | `done`
   not counted as an attempt).
 - Submission lifecycle: `pending` -> `running` -> `done`. The worker thread claims jobs
   atomically (`find_one_and_update`). Run gunicorn with 1 worker and a few threads.
+- Recover `running` submissions older than 60 seconds at worker startup and every 60
+  seconds. Increment `recovery_count` and requeue the first two recoveries; on the
+  third, mark the submission `done` with `Internal Error` without counting an attempt.
 - Add a per-user cooldown between submissions (check the last submission time).
 - Scoring: points only on a user's first Accepted for a problem (Easy 10, Medium 20,
   Hard 40). Make the check atomic using the unique index on `progress`.

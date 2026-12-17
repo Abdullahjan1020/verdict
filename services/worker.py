@@ -1,5 +1,6 @@
 import logging
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 
 from db import get_db
@@ -8,6 +9,9 @@ from services.gamification import record_submit_result
 from services import judge_runner
 
 logger = logging.getLogger(__name__)
+
+RECOVERY_INTERVAL_SEC = 60
+MAX_STALE_RECOVERIES = 3
 
 
 def claim_next_submission(db):
@@ -89,9 +93,38 @@ def process_submission(db, submission):
 
 def recover_stale_submissions(db, max_age_sec=60):
     cutoff = datetime.now(timezone.utc) - timedelta(seconds=max_age_sec)
-    db["submissions"].update_many(
-        {"status": "running", "started_at": {"$lt": cutoff}},
-        {"$set": {"status": "pending"}},
+    submissions = db["submissions"]
+    stale_query = {"status": "running", "started_at": {"$lt": cutoff}}
+    submissions.update_many(
+        {
+            **stale_query,
+            "$or": [
+                {"recovery_count": {"$lt": MAX_STALE_RECOVERIES - 1}},
+                {"recovery_count": {"$exists": False}},
+            ],
+        },
+        {
+            "$inc": {"recovery_count": 1},
+            "$set": {"status": "pending"},
+        },
+    )
+    submissions.update_many(
+        {
+            **stale_query,
+            "recovery_count": {"$gte": MAX_STALE_RECOVERIES - 1},
+        },
+        {
+            "$inc": {"recovery_count": 1},
+            "$set": {
+                "status": "done",
+                "verdict": "Internal Error",
+                "passed": 0,
+                "total": 0,
+                "time_ms": 0,
+                "failed_index": None,
+                "finished_at": datetime.now(timezone.utc),
+            },
+        },
     )
 
 
@@ -111,9 +144,16 @@ def worker_loop(app, stop_event):
         except Exception as error:
             _log_worker_error(error)
             stop_event.wait(1)
+        last_recovery_at = time.monotonic()
 
         while not stop_event.is_set():
             try:
+                if time.monotonic() - last_recovery_at >= RECOVERY_INTERVAL_SEC:
+                    try:
+                        recover_stale_submissions(db)
+                    except Exception as error:
+                        _log_worker_error(error)
+                    last_recovery_at = time.monotonic()
                 if not run_one_cycle(db):
                     stop_event.wait(1)
             except Exception as error:

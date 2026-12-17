@@ -51,6 +51,29 @@ def test_init_app_creates_descending_users_score_index(monkeypatch):
     assert len(user_indexes) == 3
 
 
+def test_init_app_creates_run_only_submission_ttl_index(monkeypatch):
+    client = FakeMongoClient()
+    monkeypatch.setattr(db, "create_mongo_client", lambda uri: client)
+
+    db.init_app(FakeApp())
+
+    ttl_indexes = [
+        (keys, options)
+        for collection, keys, options in client.created_indexes
+        if collection == "submissions" and options.get("name") == "submissions_run_ttl"
+    ]
+    assert ttl_indexes == [
+        (
+            "created_at",
+            {
+                "expireAfterSeconds": 86400,
+                "partialFilterExpression": {"mode": "run"},
+                "name": "submissions_run_ttl",
+            },
+        )
+    ]
+
+
 class FailingCollection:
     def __init__(self, error_message):
         self.error_message = error_message
@@ -118,4 +141,4 @@ def test_create_app_still_creates_indexes_when_mongo_is_available(monkeypatch):
     application = app_module.create_app()
 
     assert application is not None
-    assert len(client.created_indexes) == 10
+    assert len(client.created_indexes) == 11

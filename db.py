@@ -44,6 +44,13 @@ def init_app(app):
             [("status", 1), ("created_at", 1)],
             name="submissions_status_created_at",
         )
+        # Run-only submissions expire; submit documents are excluded by the partial filter.
+        submissions.create_index(
+            "created_at",
+            expireAfterSeconds=86400,
+            partialFilterExpression={"mode": "run"},
+            name="submissions_run_ttl",
+        )
         groups = client[app.config["MONGO_DB_NAME"]]["groups"]
         groups.create_index("invite_code", unique=True, name="unique_groups_invite_code")
         # Supports membership lookups; MongoDB treats this array index as multikey.

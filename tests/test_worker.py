@@ -1,4 +1,6 @@
 import importlib
+import threading
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -28,9 +30,21 @@ class FakeCollection:
 
     def _matches(self, document, query):
         for field, expected in query.items():
+            if field == "$or":
+                if not any(self._matches(document, clause) for clause in expected):
+                    return False
+                continue
             actual = document.get(field)
-            if isinstance(expected, dict) and "$lt" in expected:
-                if not actual < expected["$lt"]:
+            if isinstance(expected, dict):
+                if "$lt" in expected and (
+                    actual is None or not actual < expected["$lt"]
+                ):
+                    return False
+                if "$gte" in expected and (
+                    actual is None or not actual >= expected["$gte"]
+                ):
+                    return False
+                if "$exists" in expected and (field in document) != expected["$exists"]:
                     return False
             elif actual != expected:
                 return False
@@ -78,7 +92,10 @@ class FakeCollection:
     def update_many(self, query, update):
         for document in self.documents:
             if self._matches(document, query):
-                document.update(update["$set"])
+                for field, value in update.get("$set", {}).items():
+                    document[field] = value
+                for field, amount in update.get("$inc", {}).items():
+                    document[field] = document.get(field, 0) + amount
 
 
 class FakeDatabase:
@@ -339,7 +356,94 @@ def test_stale_running_submissions_are_recovered_only_after_age_limit():
     worker.recover_stale_submissions(db)
 
     assert db["submissions"].documents[0]["status"] == "pending"
+    assert db["submissions"].documents[0]["recovery_count"] == 1
     assert db["submissions"].documents[1]["status"] == "running"
+    assert "recovery_count" not in db["submissions"].documents[1]
+
+
+@pytest.mark.parametrize(
+    ("recovery_count", "expected_status", "expected_count", "expected_verdict"),
+    [
+        (0, "pending", 1, None),
+        (1, "pending", 2, None),
+        (2, "done", 3, "Internal Error"),
+    ],
+)
+def test_stale_recovery_count_requeues_then_stops(
+    recovery_count,
+    expected_status,
+    expected_count,
+    expected_verdict,
+):
+    now = datetime.now(timezone.utc)
+    stale = make_submission("stale", now - timedelta(seconds=61))
+    stale.update(
+        {
+            "status": "running",
+            "started_at": now - timedelta(seconds=61),
+            "recovery_count": recovery_count,
+        }
+    )
+    db = FakeDatabase([stale])
+
+    worker.recover_stale_submissions(db)
+
+    stored = db["submissions"].documents[0]
+    assert stored["status"] == expected_status
+    assert stored["recovery_count"] == expected_count
+    if expected_verdict:
+        assert stored["verdict"] == expected_verdict
+        assert stored["passed"] == 0
+        assert stored["total"] == 0
+        assert isinstance(stored["finished_at"], datetime)
+    else:
+        assert "verdict" not in stored
+
+
+def test_stale_recovery_defaults_missing_count_to_one():
+    now = datetime.now(timezone.utc)
+    stale = make_submission("stale", now - timedelta(seconds=61))
+    stale.update({"status": "running", "started_at": now - timedelta(seconds=61)})
+    db = FakeDatabase([stale])
+
+    worker.recover_stale_submissions(db)
+
+    assert db["submissions"].documents[0]["status"] == "pending"
+    assert db["submissions"].documents[0]["recovery_count"] == 1
+
+
+def test_worker_recovers_at_startup_and_periodically(monkeypatch):
+    class FakeApp:
+        def app_context(self):
+            return nullcontext()
+
+    db = FakeDatabase()
+    clock = [0]
+    stop_event = threading.Event()
+    recovery_calls = []
+    cycle_calls = []
+
+    monkeypatch.setattr(worker, "get_db", lambda: db)
+    monkeypatch.setattr(worker.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(
+        worker,
+        "recover_stale_submissions",
+        lambda database: recovery_calls.append(database),
+    )
+
+    def run_cycle(database):
+        cycle_calls.append(database)
+        if len(cycle_calls) == 1:
+            clock[0] = worker.RECOVERY_INTERVAL_SEC
+        else:
+            stop_event.set()
+        return True
+
+    monkeypatch.setattr(worker, "run_one_cycle", run_cycle)
+
+    worker.worker_loop(FakeApp(), stop_event)
+
+    assert recovery_calls == [db, db]
 
 
 def test_run_one_cycle_returns_false_when_nothing_is_pending():
