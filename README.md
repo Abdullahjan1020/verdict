@@ -1,28 +1,87 @@
 # Verdict
 
-Verdict is a mobile-first online judge for students to solve coding problems and
-track progress.
+A mobile-first online judge where students solve coding problems, get instant
+verdicts, and compete on global and private-group leaderboards.
 
-## Progress
+**Live demo:** https://verdict-h78u.onrender.com/
+(Render free tier, so the first load after idle time can take about 30-60 seconds.)
 
-- [x] Day 1 — Application setup, MongoDB helper, and registration/login/logout auth.
-  Auth routes and cookie behavior were checked with a mocked MongoDB collection;
-  real MongoDB and Render deployment have not yet been verified.
-- [x] Day 2 — Problems API, six seeded problems, and mobile-first UI shell.
-- [x] Day 3 — Python submissions API, judge runner, and background worker.
-- [ ] Day 4 — Progress, scoring, leaderboard, streaks, locks, and medals.
-- [ ] Day 5 — Groups, mobile polish, and optional PWA basics.
-- [ ] Day 6 — Tests, problem content, and bug fixes.
-- [ ] Day 7 — Report and buffer.
+Built solo as the end-of-semester project for Web Engineering,
+NUST Balochistan Campus.
 
-Update this checklist as each day's scope is completed. Build only the current
-day's scope, as described in `AGENTS.md`.
+## Features
+
+- **Auth:** register, login, logout. Passwords are hashed with `werkzeug.security`.
+  JWT is stored in an HttpOnly cookie with CSRF protection. Login lasts 7 days.
+- **Problems:** 30 problems (12 Easy, 12 Medium, 6 Hard) with difficulty, tag, and
+  title-search filters, plus pagination. The schema is built to scale to 300+.
+- **Python judge:** Run (sample tests only) and Submit (all tests). Verdicts:
+  Accepted, Wrong Answer, Runtime Error, Time Limit Exceeded. Hidden test cases
+  are never sent to the client.
+- **Background worker:** submissions go through `pending` -> `running` -> `done`.
+  A worker thread claims jobs atomically, and stale jobs are re-queued (max 3
+  times, then Internal Error). Old Run submissions are removed by a TTL index.
+- **Scoring:** points only on a user's first Accepted (Easy 10, Medium 20, Hard 40),
+  enforced atomically with a unique index on `progress`.
+- **Levels and medals:** Level 1 = Easy, Level 2 = + Medium, Level 3 = all.
+  Locks are enforced server-side. Gold and Bronze medals come from clean solves
+  and total solves per difficulty.
+- **Streaks:** daily streak based on the UTC+5 date.
+- **Leaderboards:** global leaderboard and private groups (create or join with an
+  invite code, each group has its own leaderboard).
+- **Profile:** score, level, medals, and streak.
+- **Mobile-first UI:** designed for 360px first. Bottom navigation, Problem | Code |
+  Results tabs on phones, split view on `lg` and up, and a code editor with a
+  symbol bar (Tab ( ) { } [ ] : ; # < >).
+- **PWA:** web manifest, service worker (static files only, never `/api/`), and
+  an offline fallback page.
+
+## Tech stack
+
+| Layer | Tools |
+|---|---|
+| Backend | Python 3.12, Flask, PyMongo, Flask-JWT-Extended, python-dotenv, gunicorn |
+| Database | MongoDB Atlas (free tier) |
+| Frontend | Jinja templates, Bootstrap 5, vanilla JavaScript |
+| Tests | pytest (211 tests) |
+| Deployment | GitHub -> Render (one web service for pages and `/api`) |
+
+## Project structure
+
+```
+verdict/
+  app.py                 # create_app(), starts the worker
+  config.py              # environment variables
+  db.py                  # Mongo client, collections, indexes
+  routes/                # auth, problems, judge, leaderboard, groups, pages
+  services/
+    judge_runner.py      # runs code against test cases (subprocess)
+    worker.py            # background thread that claims pending submissions
+    gamification.py      # LEVEL_RULES, streak, medals, level-up check
+  templates/             # base.html + page templates
+  static/                # css, js (api.js fetch helper), icons, manifest
+  scripts/seed_problems.py
+  tests/
+```
+
+## How the judge works
+
+1. `POST /api/problems/<slug>/run` or `/submit` validates the request, checks the
+   level lock and the 5-second per-user cooldown, then stores a `pending`
+   submission and returns HTTP 202.
+2. The worker thread claims it atomically (`find_one_and_update`), runs the code
+   with `subprocess.run` (no `shell=True`, a timeout, a temporary directory, stdin
+   input, an output size cap, and a minimal environment so secrets are not
+   visible), and compares output after trimming trailing whitespace per line.
+3. The client polls for the result, which is saved as the verdict with `passed`
+   and `total` counts.
+
+**Limitation:** this is not a full sandbox. A Docker or `resource`-limit sandbox
+would be needed before running untrusted code at scale.
 
 ## Local setup
 
-Requires Python 3.12 and a reachable MongoDB instance.
-
-In PowerShell, from the project directory:
+Requires Python 3.12 and a reachable MongoDB instance (Atlas or local).
 
 ```powershell
 py -3.12 -m venv .venv
@@ -31,63 +90,56 @@ python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Set `MONGO_URI`, `MONGO_DB_NAME`, and `JWT_SECRET_KEY` in `.env`, then start the
-development server:
+Set these in `.env` (never commit this file):
 
-```powershell
-python app.py
-```
+| Variable | Purpose |
+|---|---|
+| `MONGO_URI` | MongoDB connection string |
+| `MONGO_DB_NAME` | Database name (use a separate one for tests) |
+| `JWT_SECRET_KEY` | Secret used to sign JWTs |
 
-The home page is at `http://127.0.0.1:5000/`; the health endpoint is
-`http://127.0.0.1:5000/health`.
-
-Seed the six Day 2 problems and their sample/hidden test cases with:
+Seed the problems and test cases (safe to re-run, it upserts by slug), then start
+the server:
 
 ```powershell
 python scripts/seed_problems.py
+python app.py
 ```
 
-After signing in, browse the problem list at `http://127.0.0.1:5000/problems`.
+Open http://127.0.0.1:5000/. The health check is at `/health`.
 
-## Day 3 Python judge
+## Running tests
 
-The authenticated judge endpoints accept JSON with a non-empty `code` field and
-an optional `language` field (currently only `python`):
-
-- `POST /api/problems/<slug>/run` queues a Run submission.
-- `POST /api/problems/<slug>/submit` queues a Submit submission.
-
-Both endpoints return HTTP 202 with a submission ID and `pending` status. They
-enforce a five-second per-user cooldown across both modes. The worker claims
-pending submissions atomically, runs sample cases for Run and all cases for
-Submit, then stores the verdict and counts. A crashed worker's stale running
-submissions are returned to the queue at startup. There is not yet a submission
-status/polling endpoint or results UI.
-
-The judge executes Python in a temporary directory, with a timeout and minimal
-environment. Output is capped after the subprocess finishes; this is not a full
-security sandbox. The background worker starts with the Flask app outside test
-mode. For local debug reloading, only the serving process starts a worker. Run
-Gunicorn with one worker process and a few threads so the app has one worker
-thread.
-
-## Day 2 problem browsing
-
-The problem list supports difficulty (`easy`, `medium`, or `hard`), tag, and
-case-insensitive title search filters, plus page-based pagination. Problem detail
-pages show the statement and sample cases; hidden test cases are not included in
-the problem detail API response.
-
-Both problem pages require login. If a browser visits one while logged out, it is
-redirected to the login page and returned to the requested path after a successful
-login. Problem API endpoints remain protected and return JSON 401 responses when
-the request is unauthenticated.
-
-Seed data is upserted by problem slug. Rerunning the seed command updates each
-problem and replaces its test cases.
-
-Run the test suite from the project directory:
+Tests use a separate database name, never the production one.
 
 ```powershell
 python -m pytest -q
 ```
+
+## Deployment (Render)
+
+- Build command: `pip install -r requirements.txt`
+- Start command: gunicorn with **1 worker** and a few threads (one process means
+  one judge worker thread).
+- Set the environment variables above in the Render dashboard.
+- Atlas network access must allow Render's outbound IPs (the free tier has no
+  fixed IP).
+- Render auto-deploys from `main`.
+
+## Known limitations
+
+- Python only (C++ was left out of scope).
+- The judge is not a full sandbox.
+- Usernames are case-sensitive.
+- The editor is a plain `<textarea>` with no auto-indent.
+- No custom-input playground.
+
+## Future work
+
+C++ support, Docker-based sandbox, instructor UI for adding problems, a custom
+input playground, and editor helpers such as auto-indent.
+
+## Project notes
+
+`AGENTS.md` documents the project scope, data model, judge rules, and mobile-first
+rules used while building.
